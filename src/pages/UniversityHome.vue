@@ -1,27 +1,54 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, provide } from 'vue';
+import { useRoute } from 'vue-router';
+import { academicProgrammes, isDegreeId, type DegreeId } from '../data/academicProgrammes';
+import {
+  admissionExamples,
+  bachelorMinimum,
+  graduateExams,
+  studyDurations,
+  studyFormats,
+} from '../data/programmeAdmissions';
 import GenesisAction from '../components/genesis/GenesisAction.vue';
 import GenesisGalaxy from '../components/genesis/GenesisGalaxy.vue';
+import GenesisGrantNotice from '../components/genesis/GenesisGrantNotice.vue';
 import {
+  admissionFields,
+  educationUnits,
+  facultyStructure,
+  leadershipSections,
+  schoolName,
+  schoolShortName,
   universityContacts as sourceUniversityContacts,
   discoveries as sourceDiscoveries,
   feedbackEmail,
-  institutes as sourceInstitutes,
+  faculties as sourceFaculties,
   news as sourceNews,
   programs as sourcePrograms,
   universes as sourceUniverses,
 } from '../data/genesis';
 import { AQUARIUM_URL } from '../utils/site';
+import { applySiteMetadata } from '../utils/siteMetadata';
 import '../assets/css/genesis.css';
 import { english } from '../data/genesis.en';
 
+const route = useRoute();
 const page = ref<HTMLElement>();
 const dialog = ref<HTMLDialogElement>();
-type DialogKind = 'menu' | 'search' | 'info' | 'coming-soon' | 'aquarium';
+type DialogKind =
+  | 'menu'
+  | 'search'
+  | 'info'
+  | 'coming-soon'
+  | 'aquarium'
+  | 'dpo'
+  | 'programme'
+  | 'programme-list';
 const dialogKind = ref<DialogKind>('menu');
 const dialogTitle = ref('');
 const dialogText = ref('');
 const query = ref('');
+const programmesButton = ref<HTMLButtonElement>();
 const language = ref<'ru' | 'en'>('ru');
 function t(text: string): string {
   return language.value === 'en' ? english[text.trim().replace(/\s+/g, ' ')] || text : text;
@@ -35,13 +62,48 @@ function localize<T>(value: T): T {
     ) as T;
   return value;
 }
+const dpoSchoolIds = new Set(['digital-school', 'aquarium']);
 const universes = computed(() => localize(sourceUniverses));
+const heroUniverses = computed(() => universes.value.filter(({ id }) => !dpoSchoolIds.has(id)));
+const dpoSchools = computed(() => universes.value.filter(({ id }) => dpoSchoolIds.has(id)));
 const programs = computed(() => localize(sourcePrograms));
-const institutes = computed(() => localize(sourceInstitutes));
+const programCards = computed(() => programs.value.filter(({ id }) => !dpoSchoolIds.has(id)));
+const faculties = computed(() => localize(sourceFaculties));
+const activeDegree = ref<DegreeId>();
+const activeProgramme = computed(() => programs.value.find(({ id }) => id === activeDegree.value));
+const studyFormatList = computed(() =>
+  studyFormats.map((format) => format[language.value]).join(', ')
+);
+const levelAdmission = computed<Record<string, string | undefined>>(() => {
+  if (!activeDegree.value) return {};
+  const level = activeDegree.value;
+  const budgetPlaces = new Set(Object.values(admissionExamples[level]).map(({ budget }) => budget));
+  return {
+    'Форма обучения': studyFormatList.value,
+    'Срок обучения': studyDurations[level][language.value],
+    'Бюджетные места': budgetPlaces.size === 1 ? [...budgetPlaces].join() : undefined,
+    'Вступительные испытания':
+      level === 'bachelor' ? bachelorMinimum[language.value] : graduateExams[level][language.value],
+  };
+});
+const snoTitle = 'Студенческое научное общество (СНО)';
+const snoDescription =
+  'Сообщество для студентов, которые интересуются исследованиями и научными проектами.';
+const configuredSnoUrl = import.meta.env.VITE_GENESIS_SNO_VK_URL?.trim();
+const snoUrl = /^https:\/\/(?:www\.)?(?:vk\.com|vk\.ru)\/[\w.-]+\/?$/i.test(configuredSnoUrl || '')
+  ? configuredSnoUrl
+  : undefined;
+const facultyDetails = computed(() =>
+  faculties.value.map((faculty) => ({ ...faculty, ...facultyStructure[faculty.number] }))
+);
 const discoveries = computed(() => localize(sourceDiscoveries));
 const news = computed(() => localize(sourceNews));
 const universityContacts = computed(() => localize(sourceUniversityContacts));
 provide('genesis-translate', t);
+const detailLegalText = computed(
+  () => `${t('АНО ВО')} «${t(schoolName)}». ${t('Сведения и документы готовятся к публикации.')}`
+);
+applySiteMetadata('university');
 const originalTitle = document.title;
 const originalLang = document.documentElement.lang;
 function toggleLanguage() {
@@ -54,8 +116,7 @@ function toggleLanguage() {
 }
 watch(language, (value) => {
   document.documentElement.lang = value;
-  document.title =
-    value === 'en' ? 'Genesis — University of Continuing Digital Education' : originalTitle;
+  document.title = value === 'en' ? t(schoolName) : originalTitle;
 });
 const compactHeader = ref(false);
 const isDocumentVisible = ref(true);
@@ -63,7 +124,7 @@ let observer: IntersectionObserver | undefined;
 let motionObserver: IntersectionObserver | undefined;
 const feedbackHref = computed(
   () =>
-    `mailto:${feedbackEmail}?subject=${encodeURIComponent(language.value === 'en' ? 'Enquiry to Genesis University' : 'Обращение в университет «Генезис»')}`
+    `mailto:${feedbackEmail}?subject=${encodeURIComponent(language.value === 'en' ? 'Enquiry to the Higher School of IT and AI' : 'Обращение в Высшую школу ИТ и ИИ')}`
 );
 
 function updateHeader() {
@@ -79,11 +140,13 @@ const searchItems = computed<Array<{ title: string; id: string; aliases?: string
     id: p.id,
     aliases: p.id === 'dpo' ? 'ДПО' : '',
   })),
-  { title: t('Колледж'), id: 'college' },
-  { title: t('Институты университета'), id: 'institutes' },
+  { title: t('Факультеты'), id: 'institutes' },
+  { title: t('Руководство и структура'), id: 'leadership' },
+  ...leadershipSections.map(({ id, title }) => ({ id, title: t(title) })),
+  { title: t(snoTitle), id: 'science' },
   ...discoveries.value.map((d) => ({ title: d.title, id: d.id })),
-  { title: t('Новости университета'), id: 'university-news' },
-  { title: t('Контакты университета'), id: 'contacts' },
+  { title: t('Новости Высшей школы'), id: 'university-news' },
+  { title: t('Контакты Высшей школы'), id: 'contacts' },
 ]);
 const searchResults = computed(() => {
   const value = query.value.trim().toLocaleLowerCase('ru');
@@ -98,7 +161,7 @@ async function openDialog(kind: DialogKind, title = '', text = '') {
   dialogText.value = text;
   query.value = '';
   await nextTick();
-  dialog.value?.showModal();
+  if (!dialog.value?.open) dialog.value?.showModal();
 }
 
 function openDetails(title: string, aquarium = false) {
@@ -111,11 +174,41 @@ function openDetails(title: string, aquarium = false) {
   );
 }
 
+function openProgramCard(program: (typeof sourcePrograms)[number]) {
+  if (isDegreeId(program.id)) return openProgramme(program.id);
+  if (program.id === 'dpo') return openDialog('dpo');
+  return openDetails(program.title);
+}
+
+function openProgramme(level: DegreeId) {
+  activeDegree.value = level;
+  return openDialog('programme');
+}
+
+async function openProgrammeList(level: DegreeId) {
+  activeDegree.value = level;
+  await openDialog('programme-list');
+  document.getElementById('genesis-dialog-title')?.focus();
+}
+
+async function returnToProgramme() {
+  if (!activeDegree.value) return;
+  await openProgramme(activeDegree.value);
+  programmesButton.value?.focus();
+}
+
+function showAdmissions() {
+  closeDialog();
+  window.location.hash = 'admissions';
+  return jumpTo('admissions');
+}
+
 function closeDialog() {
   dialog.value?.close();
 }
 
 async function jumpTo(id: string) {
+  if (dpoSchoolIds.has(id)) return openDialog('dpo');
   closeDialog();
   await nextTick();
   const target = document.getElementById(id);
@@ -150,6 +243,7 @@ onMounted(() => {
   } catch {
     /* Use the default theme. */
   }
+  if (isDegreeId(route.query.programmes)) void openProgrammeList(route.query.programmes);
   if (
     window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
     !('IntersectionObserver' in window)
@@ -186,25 +280,26 @@ onBeforeUnmount(() => {
     <a class="g-skip" href="#university-main"> {{ t('Перейти к содержимому') }} </a>
 
     <div class="g-shell g-top" :class="{ 'g-top--compact': compactHeader }">
-      <header class="g-header" :aria-label="t('Шапка университета')">
+      <header class="g-header" :aria-label="t('Шапка Высшей школы')">
         <div class="g-header__brand">
           <button
             class="g-icon-button g-menu-button"
             type="button"
-            :aria-label="t('Открыть меню университета')"
+            :aria-label="t('Открыть меню Высшей школы')"
             aria-haspopup="dialog"
             @click="openDialog('menu')"
           >
             <img src="/genesis/s1-imgMenu.svg" width="24" height="24" alt="" />
           </button>
-          <a class="g-brand" href="#" :aria-label="t('Генезис — главная')">
+          <a class="g-brand" href="#" :aria-label="t('Высшая школа ИТ и ИИ — главная')">
             <img src="/genesis/s1-img.svg" width="48" height="48" alt="" />
-            <span> {{ t('ГЕНЕЗИС') }} </span>
+            <span> {{ t(schoolShortName) }} </span>
           </a>
         </div>
         <nav class="g-header__nav" :aria-label="t('Основная навигация')">
           <a href="#admissions"> {{ t('Поступающим') }} </a>
           <a href="#student-life"> {{ t('Обучающимся') }} </a>
+          <a href="#university-news"> {{ t('Новости') }} </a>
           <a href="#contacts"> {{ t('Контакты') }} </a>
         </nav>
         <div class="g-header__tools">
@@ -233,7 +328,7 @@ onBeforeUnmount(() => {
               openDialog(
                 'info',
                 t('Личный кабинет'),
-                t('Вход и регистрация в университете скоро станут доступны.')
+                t('Вход и регистрация в Высшей школе скоро станут доступны.')
               )
             "
           >
@@ -256,27 +351,23 @@ onBeforeUnmount(() => {
           />
           <div class="g-intro">
             <div class="g-intro__heading">
-              <p class="g-eyebrow">{{ t('ОБРАЗОВАНИЕ ДЛИНОЮ В ЖИЗНЬ') }}</p>
-              <h1 id="university-title">
-                {{ t('Университет непрерывного') }} <br class="g-desktop-break" />
-                {{ t('цифрового образования') }} <strong> {{ t('«Генезис»') }} </strong>
-              </h1>
+              <h1 id="university-title">{{ t(schoolName) }}</h1>
             </div>
             <div class="g-quick-institutes">
               <a
-                v-for="institute in institutes"
-                :key="institute.number"
-                :href="`#institute-${institute.number}`"
+                v-for="faculty in faculties"
+                :key="faculty.number"
+                :href="`#institute-${faculty.number}`"
                 class="g-quick-institute"
               >
                 <div>
-                  <p class="g-eyebrow">{{ t('ИНСТИТУТ /') }} {{ institute.number }}</p>
-                  <h2>{{ institute.title }}</h2>
+                  <p class="g-eyebrow">{{ t('ФАКУЛЬТЕТ /') }} {{ faculty.number }}</p>
+                  <h2>{{ faculty.title }}</h2>
                 </div>
                 <span class="g-inline-link">
-                  {{ t('Об институте') }}
-                  <img src="/genesis/s1-img2.svg" width="18" height="18" alt=""
-                /></span>
+                  <span>{{ t('О факультете') }}</span>
+                  <span class="g-inline-link__arrow" aria-hidden="true">↗</span>
+                </span>
               </a>
             </div>
             <div class="g-intro__actions">
@@ -290,24 +381,16 @@ onBeforeUnmount(() => {
           <div class="g-universes">
             <p class="g-eyebrow">{{ t('ВСЕЛЕННАЯ ВАШИХ ВОЗМОЖНОСТЕЙ') }}</p>
             <div class="g-universes__grid">
-              <component
-                :is="universe.id === 'aquarium' ? 'a' : 'button'"
-                v-for="universe in universes"
+              <a
+                v-for="universe in heroUniverses"
                 :key="universe.id"
-                :href="universe.id === 'aquarium' ? AQUARIUM_URL : undefined"
-                :type="universe.id === 'aquarium' ? undefined : 'button'"
-                :aria-disabled="universe.id !== 'aquarium' || undefined"
-                :title="
-                  universe.id === 'aquarium'
-                    ? t('Открыть школу аквариумистики')
-                    : t('Направление готовится к открытию')
-                "
+                :href="`#${universe.id}`"
                 class="g-galaxy"
                 :data-universe="universe.id"
               >
                 <span class="g-galaxy__space"><GenesisGalaxy :variant="universe.id" /></span>
                 <span class="g-galaxy__name">{{ universe.name }}</span>
-              </component>
+              </a>
             </div>
           </div>
           <img
@@ -367,11 +450,18 @@ onBeforeUnmount(() => {
         </div>
         <div class="g-program-grid">
           <article
-            v-for="program in programs"
+            v-for="program in programCards"
             :id="program.id"
             :key="program.id"
             class="g-program-card g-reveal"
-            :class="[`g-program-card--${program.id}`, `g-theme-${program.theme}`]"
+            :class="[
+              `g-program-card--${program.id}`,
+              `g-theme-${program.theme}`,
+              {
+                'g-program-card--degree': isDegreeId(program.id),
+                'g-program-card--pathway': !isDegreeId(program.id),
+              },
+            ]"
             tabindex="-1"
             :aria-labelledby="`${program.id}-title`"
           >
@@ -380,40 +470,35 @@ onBeforeUnmount(() => {
               <h3 :id="`${program.id}-title`">{{ program.title }}</h3>
               <p class="g-program-card__description">{{ program.description }}</p>
             </div>
-            <img
-              v-if="program.image"
-              class="g-program-card__galaxy"
-              :src="program.image"
-              width="260"
-              height="260"
-              alt=""
-              loading="lazy"
-            />
+            <span
+              v-if="program.art"
+              class="g-card-illustration"
+              :data-art="program.art"
+              aria-hidden="true"
+            ></span>
             <div class="g-program-card__bottom">
-              <dl v-if="program.label" class="g-program-facts">
+              <dl v-if="isDegreeId(program.id)" class="g-program-facts">
                 <div>
                   <dt>{{ t('Программы') }}</dt>
-                  <dd>—</dd>
+                  <dd>
+                    {{ academicProgrammes[program.id].length }}
+                  </dd>
                 </div>
                 <div>
-                  <dt>{{ t('Формат') }}</dt>
-                  <dd>{{ t('Уточняется') }}</dd>
+                  <dt>{{ t('Форма обучения') }}</dt>
+                  <dd>{{ studyFormatList }}</dd>
                 </div>
                 <div>
                   <dt>{{ t('Ближайший набор') }}</dt>
                   <dd>{{ t('Даты уточняются') }}</dd>
                 </div>
               </dl>
-              <div v-else class="g-school-facts">
-                <p>{{ t('Программы: — · Формат уточняется') }}</p>
-                <p>{{ t('Ближайший набор: даты уточняются') }}</p>
-              </div>
               <GenesisAction
                 aria-haspopup="dialog"
-                @click="openDetails(program.title, program.id === 'aquarium')"
-                :tone="['plum', 'purple'].includes(program.theme) ? 'pink' : 'dark'"
+                @click="openProgramCard(program)"
+                :tone="['purple', 'panel'].includes(program.theme) ? 'pink' : 'dark'"
                 :icon="
-                  ['plum', 'purple'].includes(program.theme)
+                  ['purple', 'panel'].includes(program.theme)
                     ? '/genesis/s2-imgArrow1.svg'
                     : '/genesis/s2-imgArrow.svg'
                 "
@@ -422,43 +507,30 @@ onBeforeUnmount(() => {
               </GenesisAction>
             </div>
           </article>
-
-          <article
-            id="college"
-            class="g-college g-reveal"
-            tabindex="-1"
-            aria-labelledby="college-title"
-          >
-            <img src="/genesis/s2-img2.svg" width="160" height="160" alt="" loading="lazy" />
-            <div>
-              <p class="g-eyebrow">{{ t('ОБРАЗОВАТЕЛЬНОЕ НАПРАВЛЕНИЕ') }}</p>
-              <h3 id="college-title">{{ t('Колледж') }}</h3>
-              <p>{{ t('Экономическое направление') }}</p>
-            </div>
-            <GenesisAction tone="outline" aria-haspopup="dialog" @click="openDetails(t('Колледж'))">
-              {{ t('Подробнее') }}
-            </GenesisAction>
-          </article>
         </div>
 
         <div id="institutes" class="g-institutes" tabindex="-1">
           <div class="g-institutes__heading g-reveal">
-            <p class="g-eyebrow">{{ t('СТРУКТУРА УНИВЕРСИТЕТА') }}</p>
-            <h2>{{ t('Два института — общие возможности') }}</h2>
+            <p class="g-eyebrow">
+              {{
+                t('СТРУКТУРА ВЫСШЕЙ ШКОЛЫ ИНФОРМАЦИОННЫХ ТЕХНОЛОГИЙ И ИСКУССТВЕННОГО ИНТЕЛЛЕКТА')
+              }}
+            </p>
+            <h2>{{ t('Факультеты') }}</h2>
           </div>
           <div class="g-institutes__grid">
             <article
-              v-for="institute in institutes"
-              :id="`institute-${institute.number}`"
-              :key="institute.number"
+              v-for="faculty in faculties"
+              :id="`institute-${faculty.number}`"
+              :key="faculty.number"
               class="g-institute g-reveal"
-              :class="{ 'g-theme-plum': institute.number === '02' }"
+              :class="{ 'g-theme-plum': faculty.number === '02' }"
               tabindex="-1"
             >
               <div class="g-institute__intro">
-                <p class="g-eyebrow">{{ t('ИНСТИТУТ /') }} {{ institute.number }}</p>
-                <h3>{{ institute.title }}</h3>
-                <p>{{ institute.description }}</p>
+                <p class="g-eyebrow">{{ t('ФАКУЛЬТЕТ /') }} {{ faculty.number }}</p>
+                <h3>{{ faculty.title }}</h3>
+                <p>{{ faculty.description }}</p>
               </div>
               <div class="g-institute__nav">
                 <div class="g-institute__links">
@@ -473,23 +545,134 @@ onBeforeUnmount(() => {
                   @click="
                     openDialog(
                       'info',
-                      `${t('Институт')} ${institute.title.replace(/\n/g, ' ')}`,
-                      institute.description.replace(/\n/g, ' ')
+                      `${t('Факультет')} ${faculty.title.replace(/\n/g, ' ')}`,
+                      faculty.description.replace(/\n/g, ' ')
                     )
                   "
                 >
-                  {{ t('Об институте') }}
+                  {{ t('О факультете') }}
                 </GenesisAction>
               </div>
-              <img
-                class="g-institute__galaxy"
-                src="/genesis/s2-img4.svg"
-                width="340"
-                height="340"
-                alt=""
-                loading="lazy"
-              />
+              <span class="g-card-illustration" :data-art="faculty.art" aria-hidden="true"></span>
             </article>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="leadership"
+        class="g-shell g-leadership"
+        aria-labelledby="leadership-title"
+        tabindex="-1"
+      >
+        <div class="g-section-heading">
+          <h2 id="leadership-title">{{ t('Руководство и структура') }}</h2>
+        </div>
+        <div class="g-leadership__layout">
+          <nav class="g-leadership__nav" :aria-label="t('Руководство и структура')">
+            <ul>
+              <li v-for="item in leadershipSections" :key="item.id">
+                <a :href="`#${item.id}`">{{ t(item.title) }}</a>
+                <ul v-if="item.members">
+                  <li v-for="role in item.members" :key="role.id">
+                    <a :href="`#${role.id}`">{{ t(role.title) }}</a>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </nav>
+          <div class="g-leadership__content">
+            <section
+              v-for="item in leadershipSections"
+              :id="item.id"
+              :key="item.id"
+              :aria-labelledby="`${item.id}-title`"
+              tabindex="-1"
+            >
+              <h3 :id="`${item.id}-title`">{{ t(item.title) }}</h3>
+              <ul v-if="item.members" class="g-leadership__members">
+                <li v-for="member in item.members" :id="member.id" :key="member.id" tabindex="-1">
+                  <span class="g-leadership__avatar" aria-hidden="true"></span>
+                  <div>
+                    <h4>{{ t(member.title) }}</h4>
+                    <p>{{ t('Имя уточняется') }}</p>
+                  </div>
+                </li>
+              </ul>
+              <div v-else-if="item.council" class="g-structure-groups">
+                <div>
+                  <h4>{{ t(item.council.secretary) }}</h4>
+                  <p class="g-structure-status">{{ t('Вакансия') }}</p>
+                </div>
+                <div>
+                  <h4>{{ t(item.council.rosterTitle) }}</h4>
+                  <ul class="g-structure-slots">
+                    <li v-for="vacancy in item.council.vacancies" :key="vacancy">
+                      {{ t('Вакансия') }}
+                    </li>
+                  </ul>
+                </div>
+                <div>
+                  <h4>{{ t('Документы') }}</h4>
+                  <ul v-if="item.council.documents.length" class="g-leadership__roles">
+                    <li v-for="document in item.council.documents" :key="document">
+                      {{ t(document) }}
+                    </li>
+                  </ul>
+                  <p class="g-structure-status">{{ t('Документы готовятся к публикации.') }}</p>
+                </div>
+              </div>
+              <div v-else class="g-structure-groups">
+                <div>
+                  <h4>{{ t('Факультеты') }}</h4>
+                  <details
+                    v-for="faculty in facultyDetails"
+                    :key="faculty.number"
+                    class="g-structure-unit"
+                  >
+                    <summary>{{ t('Факультет') }} {{ faculty.title }}</summary>
+                    <div class="g-structure-unit__details">
+                      <p>{{ t('Декан') }} · {{ t('Имя уточняется') }}</p>
+                      <template v-if="faculty.departments">
+                        <p>{{ t('Кафедры') }}</p>
+                        <ul>
+                          <li v-for="(department, i) in faculty.departments" :key="i">
+                            {{ t(department ?? 'Кафедра · название уточняется') }}
+                          </li>
+                        </ul>
+                      </template>
+                      <template v-if="faculty.fields">
+                        <p>{{ t('Направления обучения') }}</p>
+                        <ul class="g-structure-slots">
+                          <li v-for="field in faculty.fields" :key="field">
+                            {{ t(field) }}
+                          </li>
+                        </ul>
+                      </template>
+                      <a class="g-programmes-link" :href="`#institute-${faculty.number}`">
+                        {{ t('О факультете') }} <span aria-hidden="true">↗</span>
+                      </a>
+                    </div>
+                  </details>
+                </div>
+                <details v-for="unit in educationUnits" :key="unit.id" class="g-structure-unit">
+                  <summary>{{ t(unit.title) }}</summary>
+                  <div class="g-structure-unit__details">
+                    <ul class="g-leadership__roles">
+                      <li v-for="role in unit.roles" :key="role">
+                        {{ t(role) }} · {{ t('Имя уточняется') }}
+                      </li>
+                    </ul>
+                    <a
+                      class="g-programmes-link"
+                      :href="dpoSchoolIds.has(unit.id) ? '#dpo' : `#${unit.id}`"
+                    >
+                      {{ t('Подробнее') }} <span aria-hidden="true">↗</span>
+                    </a>
+                  </div>
+                </details>
+              </div>
+            </section>
           </div>
         </div>
       </section>
@@ -498,7 +681,7 @@ onBeforeUnmount(() => {
         <div class="g-shell">
           <div class="g-section-heading g-reveal">
             <p class="g-eyebrow">{{ t('ПОЛЕЗНЫЕ РАЗДЕЛЫ') }}</p>
-            <h2 id="discover-title">{{ t('Откройте «Генезис»') }}</h2>
+            <h2 id="discover-title">{{ t('Откройте для себя Высшую школу ИТ и ИИ') }}</h2>
           </div>
           <div class="g-discover__grid">
             <article
@@ -530,8 +713,19 @@ onBeforeUnmount(() => {
                     item.theme === 'plum' ? '/genesis/s3-imgDiag1.svg' : '/genesis/s3-imgDiag.svg'
                   "
                   unavailable
-                  >{{ link }}</GenesisAction
                 >
+                  {{ link }}
+                </GenesisAction>
+                <GenesisAction
+                  v-if="item.id === 'science'"
+                  :href="snoUrl"
+                  :aria-haspopup="snoUrl ? undefined : 'dialog'"
+                  tone="text"
+                  icon="/genesis/s3-imgDiag1.svg"
+                  @click="!snoUrl && openDialog('info', snoTitle, snoDescription)"
+                >
+                  {{ t(snoTitle) }}
+                </GenesisAction>
               </div>
               <GenesisAction
                 :tone="item.theme === 'plum' ? 'pink' : 'dark'"
@@ -557,18 +751,14 @@ onBeforeUnmount(() => {
         <div class="g-news__heading g-reveal">
           <div class="g-section-heading">
             <p class="g-eyebrow">{{ t('НОВОСТИ И АНОНСЫ') }}</p>
-            <h2 id="news-title">{{ t('В орбите университета') }}</h2>
+            <h2 id="news-title">{{ t('В орбите Высшей школы') }}</h2>
           </div>
           <GenesisAction href="#news-cards" tone="text" icon="/genesis/s4-imgDiag.svg">
             {{ t('Все анонсы') }}
           </GenesisAction>
         </div>
         <p class="g-news__intro">
-          {{
-            t(
-              'Знакомство с университетом, образовательные траектории и научные открытия — темы наших будущих публикаций.'
-            )
-          }}
+          {{ t('Знакомство, образовательные траектории, научные открытия') }}
         </p>
         <div id="news-cards" class="g-news__grid">
           <article v-for="item in news" :key="item.title" class="g-news-card g-reveal">
@@ -637,21 +827,31 @@ onBeforeUnmount(() => {
           <div class="g-footer__about">
             <a href="#" class="g-brand"
               ><img src="/genesis/s6-img.svg" width="48" height="48" alt="" loading="lazy" /><span>
-                {{ t('ГЕНЕЗИС') }}
+                {{ t(schoolShortName) }}
               </span></a
             >
-            <p>{{ t('АНО «Университет непрерывного цифрового образования „Генезис“»') }}</p>
+            <p>{{ t(schoolName) }}</p>
             <p>{{ t('Образование длиною в жизнь.') }}</p>
           </div>
           <nav class="g-footer__column" :aria-label="t('Образование')">
             <h2>{{ t('Образование') }}</h2>
-            <template v-for="universe in universes" :key="universe.id"
-              ><a v-if="universe.id === 'aquarium'" :href="AQUARIUM_URL">{{ universe.name }}</a
-              ><span v-else>{{ universe.name }}</span></template
-            ><a href="#institutes"> {{ t('Институты') }} </a>
+            <a
+              v-for="universe in universes"
+              :key="universe.id"
+              :href="
+                universe.id === 'aquarium'
+                  ? AQUARIUM_URL
+                  : dpoSchoolIds.has(universe.id)
+                    ? '#dpo'
+                    : `#${universe.id}`
+              "
+              >{{ universe.name }}</a
+            >
+            <a href="#institutes">{{ t('Факультеты') }}</a>
           </nav>
-          <nav class="g-footer__column" :aria-label="t('Университет')">
-            <h2>{{ t('Университет') }}</h2>
+          <nav class="g-footer__column" :aria-label="t('Высшая школа')">
+            <h2>{{ t('Высшая школа') }}</h2>
+            <a href="#leadership">{{ t('Руководство и структура') }}</a>
             <a href="#admissions"> {{ t('Поступающим') }} </a
             ><a href="#student-life"> {{ t('Обучающимся') }} </a
             ><a href="#science"> {{ t('Наука') }} </a
@@ -663,7 +863,7 @@ onBeforeUnmount(() => {
                 openDialog(
                   'info',
                   t('Личный кабинет'),
-                  t('Вход и регистрация в университете скоро станут доступны.')
+                  t('Вход и регистрация в Высшей школе скоро станут доступны.')
                 )
               "
             >
@@ -679,17 +879,11 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="g-footer__legal">
-          <p>{{ t('© 2026 «Генезис»') }}</p>
+          <p>{{ t('© 2026 Высшая школа ИТ и ИИ') }}</p>
           <button
             type="button"
             @click="
-              openDialog(
-                'info',
-                t('Сведения об образовательной организации'),
-                t(
-                  'АНО «Университет непрерывного цифрового образования „Генезис“». Сведения и документы готовятся к публикации.'
-                )
-              )
+              openDialog('info', t('Сведения об образовательной организации'), detailLegalText)
             "
           >
             {{ t('Сведения об образовательной организации') }}</button
@@ -705,6 +899,7 @@ onBeforeUnmount(() => {
       class="g-dialog"
       :class="{
         'g-dialog--menu': dialogKind === 'menu',
+        'g-dialog--catalogue': dialogKind === 'programme-list',
         'g-dialog--details': dialogKind === 'coming-soon' || dialogKind === 'aquarium',
       }"
       aria-labelledby="genesis-dialog-title"
@@ -721,13 +916,14 @@ onBeforeUnmount(() => {
           ×
         </button>
         <template v-if="dialogKind === 'menu'">
-          <p class="g-eyebrow">{{ t('УНИВЕРСИТЕТ «ГЕНЕЗИС»') }}</p>
+          <p class="g-eyebrow">{{ t(schoolShortName) }}</p>
           <h2 id="genesis-dialog-title">{{ t('Ваша вселенная знаний') }}</h2>
-          <nav class="g-dialog__menu" :aria-label="t('Меню университета')">
+          <nav class="g-dialog__menu" :aria-label="t('Меню Высшей школы')">
             <button
               v-for="item in [
                 { id: 'directions', title: t('Образование') },
-                { id: 'institutes', title: t('Институты') },
+                { id: 'institutes', title: t('Факультеты') },
+                { id: 'leadership', title: t('Руководство и структура') },
                 { id: 'admissions', title: t('Поступающим') },
                 { id: 'student-life', title: t('Обучающимся') },
                 { id: 'science', title: t('Наука') },
@@ -747,7 +943,7 @@ onBeforeUnmount(() => {
         </template>
         <template v-else-if="dialogKind === 'search'">
           <p class="g-eyebrow">{{ t('НАЙДИТЕ СВОЮ ТРАЕКТОРИЮ') }}</p>
-          <h2 id="genesis-dialog-title">{{ t('Поиск по университету') }}</h2>
+          <h2 id="genesis-dialog-title">{{ t('Поиск по Высшей школе') }}</h2>
           <label for="genesis-search" class="g-sr-only">
             {{ t('Название направления или раздела') }} </label
           ><input
@@ -774,13 +970,99 @@ onBeforeUnmount(() => {
             </li>
           </ul>
         </template>
+        <template v-else-if="dialogKind === 'programme' && activeProgramme">
+          <h2 id="genesis-dialog-title">{{ activeProgramme.title }}</h2>
+          <p class="g-dialog__text">{{ activeProgramme.description }}</p>
+          <h3 class="g-programme-title">{{ t('Условия поступления') }}</h3>
+          <dl class="g-admission-facts">
+            <div>
+              <dt>{{ t('Программы') }}</dt>
+              <dd>
+                <button
+                  v-if="activeDegree"
+                  ref="programmesButton"
+                  type="button"
+                  class="g-programmes-link"
+                  @click="openProgrammeList(activeDegree)"
+                >
+                  {{ t('Смотреть программы') }} <span aria-hidden="true">↗</span>
+                </button>
+              </dd>
+            </div>
+            <div v-for="field in admissionFields" :key="field">
+              <dt>
+                {{
+                  t(
+                    field === 'Вступительные испытания' && activeDegree === 'bachelor'
+                      ? 'Вступительные испытания и минимальные баллы'
+                      : field
+                  )
+                }}
+              </dt>
+              <dd>{{ levelAdmission[field] || t('См. страницу программы') }}</dd>
+            </div>
+          </dl>
+          <GenesisGrantNotice />
+          <GenesisAction tone="pink" @click="showAdmissions">
+            {{ t('Приёмная комиссия') }}
+          </GenesisAction>
+        </template>
+        <template v-else-if="dialogKind === 'programme-list' && activeDegree && activeProgramme">
+          <div class="g-catalogue-header">
+            <button
+              type="button"
+              class="g-programmes-link g-programmes-back"
+              @click="returnToProgramme"
+            >
+              <span aria-hidden="true">←</span> {{ activeProgramme.title }}
+            </button>
+            <h2 id="genesis-dialog-title" tabindex="-1">{{ t('Программы обучения') }}</h2>
+          </div>
+          <ul class="g-catalogue">
+            <li v-for="programme in academicProgrammes[activeDegree]" :key="programme.slug">
+              <RouterLink
+                :to="{
+                  name: 'AcademicProgramme',
+                  params: { level: activeDegree, slug: programme.slug },
+                }"
+                class="g-catalogue__item"
+                :data-subject="programme.slug"
+              >
+                <div>
+                  <span class="g-catalogue__code">{{ programme.code }}</span>
+                  <span class="g-catalogue__title">{{ programme.title[language] }}</span>
+                  <span v-if="programme.field" class="g-catalogue__field">{{
+                    programme.field[language]
+                  }}</span>
+                </div>
+                <span class="g-catalogue__arrow" aria-hidden="true">↗</span>
+              </RouterLink>
+            </li>
+          </ul>
+        </template>
+        <template v-else-if="dialogKind === 'dpo'">
+          <h2 id="genesis-dialog-title">{{ t('Дополнительное профессиональное образование') }}</h2>
+          <div class="g-dpo-schools">
+            <GenesisAction
+              v-for="school in dpoSchools"
+              :key="school.id"
+              tone="outline"
+              aria-haspopup="dialog"
+              @click="openDetails(school.name, school.id === 'aquarium')"
+            >
+              {{ school.name }}
+            </GenesisAction>
+          </div>
+        </template>
         <template v-else-if="dialogKind === 'coming-soon' || dialogKind === 'aquarium'">
           <div class="g-coming-mark">
             <img src="/genesis/s1-img.svg" width="64" height="64" alt="" />
           </div>
           <p class="g-eyebrow">
             {{
-              dialogKind === 'aquarium' ? t('ВАША ВСЕЛЕННАЯ УЖЕ ОТКРЫТА') : t('СКОРО В «ГЕНЕЗИСЕ»')
+              dialogKind === 'aquarium'
+                ? t('ВАША ВСЕЛЕННАЯ УЖЕ ОТКРЫТА')
+                : t('ВЫСШАЯ ШКОЛА ИТ И ИИ')
             }}
           </p>
           <h2 id="genesis-dialog-title">{{ t(dialogTitle) }}</h2>
@@ -798,7 +1080,7 @@ onBeforeUnmount(() => {
           </p>
         </template>
         <template v-else
-          ><p class="g-eyebrow">{{ t('УНИВЕРСИТЕТ «ГЕНЕЗИС»') }}</p>
+          ><p class="g-eyebrow">{{ t(schoolShortName) }}</p>
           <h2 id="genesis-dialog-title">{{ t(dialogTitle) }}</h2>
           <p class="g-dialog__text">{{ t(dialogText) }}</p>
           <GenesisAction tone="pink" @click="closeDialog">

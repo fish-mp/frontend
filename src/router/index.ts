@@ -19,6 +19,16 @@ export const router = createRouter({
         : () => import('../pages/UniversityHome.vue'),
       meta: { university: currentSite === 'university' },
     },
+    ...(currentSite === 'university'
+      ? [
+          {
+            path: '/programmes/:level/:slug',
+            name: 'AcademicProgramme',
+            component: () => import('../pages/AcademicProgramme.vue'),
+            meta: { university: true },
+          },
+        ]
+      : []),
     {
       path: "/card/:id",
       name: "CardDetail",

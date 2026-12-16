@@ -1,13 +1,16 @@
+import { schoolName, schoolShortName } from '../data/genesis';
 import { AQUARIUM_URL, UNIVERSITY_URL, type Site } from './site';
 
-export function applySiteMetadata(site: Site) {
+export function applySiteMetadata(site: Site, page?: { title: string; description?: string }) {
   const aquarium = site === 'aquarium';
-  const title = aquarium
-    ? 'Школа аквариумистики FishKids | Курсы для детей в Москве'
-    : 'Генезис — Университет непрерывного цифрового образования';
-  const description = aquarium
-    ? 'Учим детей создавать и ухаживать за аквариумом. Очные и онлайн курсы. Узнайте, как правильно запустить первый аквариум.'
-    : 'Университет непрерывного цифрового образования «Генезис». Магистратура, аспирантура, ДПО, колледж, цифровая школа и школа аквариумистики. Образование длиною в жизнь.';
+  const title =
+    page?.title ??
+    (aquarium ? 'Школа аквариумистики FishKids | Курсы для детей в Москве' : schoolName);
+  const description =
+    page?.description ??
+    (aquarium
+      ? 'Учим детей создавать и ухаживать за аквариумом. Очные и онлайн курсы. Узнайте, как правильно запустить первый аквариум.'
+      : `${schoolName}. Бакалавриат, магистратура, аспирантура, ДПО, колледж, цифровая школа «Генезис-X» и школа аквариумистики.`);
   const url = new URL(window.location.pathname, aquarium ? AQUARIUM_URL : UNIVERSITY_URL).href;
   document.title = title;
   const meta = (attribute: 'name' | 'property', key: string, value: string) => {
@@ -23,10 +26,10 @@ export function applySiteMetadata(site: Site) {
   meta('property', 'og:title', title);
   meta('property', 'og:description', description);
   meta('property', 'og:url', url);
-  meta('property', 'og:site_name', aquarium ? 'FishKids' : 'Генезис');
+  meta('property', 'og:site_name', aquarium ? 'FishKids' : schoolShortName);
   meta('name', 'twitter:title', title);
   meta('name', 'twitter:description', description);
-  meta('name', 'apple-mobile-web-app-title', aquarium ? 'FishKids' : 'Генезис');
+  meta('name', 'apple-mobile-web-app-title', aquarium ? 'FishKids' : schoolShortName);
   document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', url);
   document.head
     .querySelector<HTMLLinkElement>('link[rel="icon"]')

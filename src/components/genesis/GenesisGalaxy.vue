@@ -14,6 +14,7 @@ const galaxies: Record<string, { vector: string; period: string }> = {
   dpo: { vector: dpo, period: '25s' },
   college: { vector: college, period: '26s' },
   'digital-school': { vector: digitalSchool, period: '30s' },
+  bachelor: { vector: masters.replace(/masters-/g, 'bachelor-'), period: '29s' },
   aquarium: { vector: aquarium, period: '27s' },
 };
 const galaxy = computed(() => galaxies[props.variant] || galaxies.masters!);
