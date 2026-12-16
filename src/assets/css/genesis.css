@@ -2506,6 +2506,13 @@ body:has(.g-dialog[open]) {
 .g-catalogue__field {
   display: block;
 }
+.g-catalogue__overview {
+  max-width: 62ch;
+  margin-top: 8px;
+  color: var(--g-lavender);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
 
 .g-catalogue__code,
 .g-study-code {
@@ -2788,6 +2795,10 @@ body:has(.g-dialog[open]) {
 .g-study-topics li span {
   color: var(--g-pink);
 }
+.g-study-topics__document {
+  margin-top: 20px;
+  font-size: 0.875rem;
+}
 
 .g-study-admission > p {
   margin-top: 8px;
@@ -2830,6 +2841,67 @@ body:has(.g-dialog[open]) {
 }
 .g-study-admission__format-note {
   font-size: 0.875rem;
+}
+.g-study-options {
+  display: grid;
+  gap: 12px;
+  margin-block: 18px;
+}
+.g-study-options h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.g-study-options__formats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.g-study-options__formats > div,
+.g-study-options__offer {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: clamp(12px, 2vw, 18px);
+  border: 1px solid var(--g-line);
+  border-radius: 12px;
+  background: rgb(232 185 232 / 5%);
+}
+.g-study-options__formats dt {
+  color: var(--g-lavender);
+  font-weight: 500;
+}
+.g-study-options__formats dd {
+  margin: 0;
+  color: var(--g-muted);
+  font-size: 0.875rem;
+}
+.g-study-options__formats strong {
+  color: var(--g-white);
+  font-size: 1rem;
+}
+.g-study-options__offer {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  border-color: var(--g-purple);
+  background: rgb(232 185 232 / 9%);
+}
+.g-study-options__offer p + p {
+  margin-top: 4px;
+  color: var(--g-muted);
+  font-size: 0.875rem;
+}
+.g-study-options__offer strong {
+  color: var(--g-pink);
+  font-size: 1.125rem;
+  white-space: nowrap;
+}
+@media (max-width: 440px) {
+  .g-study-options__formats,
+  .g-study-options__offer {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .g-study-career {
   margin-top: clamp(36px, 5vw, 72px);
@@ -2926,7 +2998,8 @@ body:has(.g-dialog[open]) {
   font-weight: 500;
   white-space: nowrap;
 }
-.g-career-card__pay p {
+.genesis .g-career-card__pay .g-programmes-link {
+  display: table;
   margin-top: 6px;
   color: var(--g-muted);
   font-size: 0.8125rem;

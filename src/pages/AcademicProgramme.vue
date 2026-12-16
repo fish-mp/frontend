@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, provide, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import GenesisAction from '../components/genesis/GenesisAction.vue';
 import GenesisGrantNotice from '../components/genesis/GenesisGrantNotice.vue';
+import GenesisStudyOptions from '../components/genesis/GenesisStudyOptions.vue';
 import { academicProgrammes, isDegreeId } from '../data/academicProgrammes';
 import {
   admissionExamples,
@@ -10,8 +11,6 @@ import {
   bachelorMinimum,
   careerPaths,
   graduateExams,
-  studyDurations,
-  studyFormats,
 } from '../data/programmeAdmissions';
 import { programs, schoolShortName } from '../data/genesis';
 import { english } from '../data/genesis.en';
@@ -57,17 +56,8 @@ const facts = computed(() => {
       ? `${bachelorExams[subject][language]} ${bachelorMinimum[language]}`
       : graduateExams[degree][language];
   return [
-    {
-      label: 'Форма обучения',
-      value: studyFormats.map((format) => format[language]).join(', '),
-    },
-    { label: 'Срок обучения', value: studyDurations[degree][language] },
     { label: 'Бюджетные места', value: String(example.budget) },
     { label: 'Платные места', value: String(example.paid) },
-    {
-      label: 'Стоимость обучения',
-      value: `${money.format(example.semesterTuition)} ₽ ${t('за семестр')}`,
-    },
     {
       label:
         degree === 'bachelor'
@@ -136,18 +126,35 @@ onBeforeUnmount(() => {
                 <span aria-hidden="true">✦</span>{{ topic[language] }}
               </li>
             </ul>
+            <a class="g-programmes-link g-study-topics__document" :href="programme.documentUrl">
+              {{
+                t(
+                  level === 'postgraduate'
+                    ? 'Паспорт научной специальности (PDF)'
+                    : 'Образовательный стандарт (ФГОС)'
+                )
+              }}
+              <span aria-hidden="true">↗</span>
+            </a>
           </section>
 
           <section
-            v-if="admission"
+            v-if="admission && level"
             id="study-admission"
             class="g-study-admission"
             aria-labelledby="study-admission-title"
           >
             <h2 id="study-admission-title">{{ t('Приём на программу') }}</h2>
             <p class="g-study-admission__note">
-              {{ t('Пример условий приёма. Места и стоимость указаны для очной формы.') }}
+              {{
+                t('Количество мест и стоимость за семестр для очной формы приведены для ориентира.')
+              }}
             </p>
+            <GenesisStudyOptions
+              :degree="level"
+              :language="language"
+              :semester-tuition="admission.semesterTuition"
+            />
             <dl class="g-admission-facts">
               <div v-for="fact in facts" :key="fact.label">
                 <dt>{{ t(fact.label) }}</dt>
@@ -199,7 +206,7 @@ onBeforeUnmount(() => {
           aria-labelledby="study-career-title"
         >
           <h2 id="study-career-title">{{ t('Карьера после обучения') }}</h2>
-          <p>{{ t('Зарплаты по России') }}</p>
+          <p>{{ t('Ориентиры по зарплатам в России') }}</p>
           <ul class="g-study-career__jobs">
             <li v-for="role in roles" :key="role.title.ru" class="g-career-card">
               <div class="g-career-card__photo" :data-photo="role.photo" aria-hidden="true"></div>
@@ -208,11 +215,13 @@ onBeforeUnmount(() => {
                 <p v-if="role.description" class="g-career-card__description">
                   {{ role.description[language] }}
                 </p>
-                <div class="g-career-card__pay">
+                <div v-if="role.salary" class="g-career-card__pay">
                   <strong>
-                    {{ t('От') }} {{ money.format(role.amount) }} ₽<span> / {{ t('мес.') }}</span>
+                    {{ money.format(role.salary.amount) }} ₽<span> / {{ t('мес.') }}</span>
                   </strong>
-                  <p>{{ t('Ориентир на 2026 год') }}</p>
+                  <a class="g-programmes-link" :href="role.salary.url">{{
+                    t(role.salary.source)
+                  }}</a>
                 </div>
               </div>
             </li>

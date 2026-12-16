@@ -22,11 +22,8 @@ export const universityContacts = {
 
 export const degreeIds = ['bachelor', 'masters', 'postgraduate'] as const;
 export const admissionFields = [
-  'Форма обучения',
-  'Срок обучения',
   'Бюджетные места',
   'Платные места',
-  'Стоимость обучения',
   'Вступительные испытания',
   'Приём иностранных граждан',
 ];

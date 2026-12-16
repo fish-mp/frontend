@@ -5,16 +5,28 @@ type ProgrammeData<T> = Record<DegreeId, Record<ProgrammeSubject, T>>;
 
 const copy = (ru: string, en: string): Copy => ({ ru, en });
 
-export const studyFormats = [
-  copy('Очная', 'Full-time'),
-  copy('Заочная', 'Correspondence'),
-  copy('Очно-заочная', 'Part-time'),
-];
+interface StudyOptions {
+  inPersonDuration: Copy;
+  correspondenceDuration: Copy;
+  earlyPaymentDiscount: number;
+}
 
-export const studyDurations: Record<DegreeId, Copy> = {
-  bachelor: copy('Около 4 лет очно', 'About 4 years full-time'),
-  masters: copy('Около 2 лет очно', 'About 2 years full-time'),
-  postgraduate: copy('Около 3 лет очно', 'About 3 years full-time'),
+export const studyOptions: Record<DegreeId, StudyOptions> = {
+  bachelor: {
+    inPersonDuration: copy('4 года', '4 years'),
+    correspondenceDuration: copy('4 года 6 месяцев', '4 years 6 months'),
+    earlyPaymentDiscount: 280000,
+  },
+  masters: {
+    inPersonDuration: copy('2 года', '2 years'),
+    correspondenceDuration: copy('2 года 6 месяцев', '2 years 6 months'),
+    earlyPaymentDiscount: 250000,
+  },
+  postgraduate: {
+    inPersonDuration: copy('3 года', '3 years'),
+    correspondenceDuration: copy('4 года', '4 years'),
+    earlyPaymentDiscount: 250000,
+  },
 };
 
 interface AdmissionExample {
@@ -79,60 +91,112 @@ export const graduateExams: Record<Exclude<DegreeId, 'bachelor'>, Copy> = {
 };
 
 type CareerPhoto = `${'economics' | 'technology' | 'law'}-${'tl' | 'tr' | 'bl' | 'br'}`;
-type PayEstimate = { title: Copy; amount: number; photo: CareerPhoto; description?: Copy };
-const careerPayIncrease = 80000;
-const pay = (
+type Salary = { amount: number; source: string; url: string };
+type CareerRole = { title: Copy; photo: CareerPhoto; salary?: Salary; description?: Copy };
+
+const roleWithSalary = (
   photo: CareerPhoto,
   ru: string,
   en: string,
-  baseAmount: number
-): PayEstimate => ({
+  amount: number,
+  source: string,
+  url: string
+): CareerRole => ({
   photo,
   title: copy(ru, en),
-  amount: baseAmount + careerPayIncrease,
+  salary: { amount, source, url },
 });
 
-// Base amounts from Rosstat, Labour and Employment in Russia, table 7.30.
-// https://rosstat.gov.ru/storage/mediabank/Trud_2025.pdf#page=166
-const economist = pay('economics-tl', 'Экономист', 'Economist', 84950);
-const financialAnalyst = pay(
+// Rosstat's 2025 yearbook, table 7.30. The other amounts are December 2026 snapshots.
+const rosstat = 'https://rosstat.gov.ru/storage/mediabank/Trud_2025.pdf#page=166';
+const economist = roleWithSalary(
+  'economics-tl',
+  'Экономист',
+  'Economist',
+  84950,
+  'Росстат',
+  rosstat
+);
+const financialAnalyst = roleWithSalary(
   'economics-tr',
   'Финансовый аналитик',
   'Financial analyst',
-  99583
+  99583,
+  'Росстат',
+  rosstat
 );
-const softwareDeveloper = pay(
+const softwareDeveloper = roleWithSalary(
   'technology-tl',
   'Разработчик ПО',
   'Software developer',
-  154799
+  154799,
+  'Росстат',
+  rosstat
 );
-const lawyer = pay('law-tl', 'Юрист', 'Lawyer', 86798);
-const lecturer = pay(
+const lecturer = roleWithSalary(
   'economics-br',
   'Преподаватель вуза',
   'University lecturer',
-  77626
+  77626,
+  'Росстат',
+  rosstat
+);
+const mlEngineer = roleWithSalary(
+  'technology-tr',
+  'ML-инженер',
+  'ML engineer',
+  185000,
+  'Dream Job',
+  'https://dreamjob.ru/salary/ml-engineer'
+);
+const dataAnalyst = roleWithSalary(
+  'technology-bl',
+  'Аналитик данных',
+  'Data analyst',
+  120000,
+  'Dream Job',
+  'https://dreamjob.ru/salary/analitik-dannyh'
+);
+const dataScientist = roleWithSalary(
+  'technology-br',
+  'Data Scientist',
+  'Data scientist',
+  140000,
+  'Dream Job',
+  'https://dreamjob.ru/salary/data-scientist'
+);
+const legalAssistant = roleWithSalary(
+  'law-bl',
+  'Помощник юриста',
+  'Legal assistant',
+  89966,
+  'Finder',
+  'https://finder.work/salaries/pomoschnik_yurista'
+);
+const lawyer = roleWithSalary(
+  'law-tl',
+  'Юрист',
+  'Lawyer',
+  99100,
+  'Finder',
+  'https://finder.work/salaries/jurist'
+);
+const legalCounsel = roleWithSalary(
+  'law-tr',
+  'Юрисконсульт',
+  'Legal counsel',
+  79023,
+  'Finder',
+  'https://finder.work/salaries/yuriskonsult'
 );
 
-// https://dreamjob.ru/salary/ml-engineer
-const mlEngineer = pay('technology-tr', 'ML-инженер', 'ML engineer', 185000);
-// https://dreamjob.ru/salary/analitik-dannyh
-const dataAnalyst = pay('technology-bl', 'Аналитик данных', 'Data analyst', 117000);
-// https://dreamjob.ru/salary/data-scientist
-const dataScientist = pay('technology-br', 'Data Scientist', 'Data scientist', 150000);
-// https://finder.work/salaries/pomoschnik_yurista
-const legalAssistant = pay('law-bl', 'Помощник юриста', 'Legal assistant', 89700);
-// https://finder.work/salaries/yuriskonsult
-const legalCounsel = pay('law-tr', 'Юридический консультант', 'Legal counsel', 83500);
-
-// Use the former analytical department role as the illustrative salary baseline.
-const civilServant: PayEstimate = {
-  ...pay('law-br', 'Госслужащий', 'Civil servant', 98000),
+const civilServant: CareerRole = {
+  photo: 'law-br',
+  title: copy('Госслужащий', 'Civil servant'),
   description: copy('Практика в государственных органах', 'Placement with a government body'),
 };
 
-export const careerPaths: ProgrammeData<PayEstimate[]> = {
+export const careerPaths: ProgrammeData<CareerRole[]> = {
   bachelor: {
     economics: [economist, financialAnalyst, civilServant],
     ai: [softwareDeveloper, dataAnalyst, civilServant],

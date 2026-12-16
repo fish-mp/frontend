@@ -6,12 +6,11 @@ import {
   admissionExamples,
   bachelorMinimum,
   graduateExams,
-  studyDurations,
-  studyFormats,
 } from '../data/programmeAdmissions';
 import GenesisAction from '../components/genesis/GenesisAction.vue';
 import GenesisGalaxy from '../components/genesis/GenesisGalaxy.vue';
 import GenesisGrantNotice from '../components/genesis/GenesisGrantNotice.vue';
+import GenesisStudyOptions from '../components/genesis/GenesisStudyOptions.vue';
 import {
   admissionFields,
   educationUnits,
@@ -71,16 +70,11 @@ const programCards = computed(() => programs.value.filter(({ id }) => !dpoSchool
 const faculties = computed(() => localize(sourceFaculties));
 const activeDegree = ref<DegreeId>();
 const activeProgramme = computed(() => programs.value.find(({ id }) => id === activeDegree.value));
-const studyFormatList = computed(() =>
-  studyFormats.map((format) => format[language.value]).join(', ')
-);
 const levelAdmission = computed<Record<string, string | undefined>>(() => {
   if (!activeDegree.value) return {};
   const level = activeDegree.value;
   const budgetPlaces = new Set(Object.values(admissionExamples[level]).map(({ budget }) => budget));
   return {
-    'Форма обучения': studyFormatList.value,
-    'Срок обучения': studyDurations[level][language.value],
     'Бюджетные места': budgetPlaces.size === 1 ? [...budgetPlaces].join() : undefined,
     'Вступительные испытания':
       level === 'bachelor' ? bachelorMinimum[language.value] : graduateExams[level][language.value],
@@ -486,7 +480,7 @@ onBeforeUnmount(() => {
                 </div>
                 <div>
                   <dt>{{ t('Форма обучения') }}</dt>
-                  <dd>{{ studyFormatList }}</dd>
+                  <dd>{{ t('Очная, очно-заочная, заочная') }}</dd>
                 </div>
                 <div>
                   <dt>{{ t('Ближайший набор') }}</dt>
@@ -970,16 +964,16 @@ onBeforeUnmount(() => {
             </li>
           </ul>
         </template>
-        <template v-else-if="dialogKind === 'programme' && activeProgramme">
+        <template v-else-if="dialogKind === 'programme' && activeDegree && activeProgramme">
           <h2 id="genesis-dialog-title">{{ activeProgramme.title }}</h2>
           <p class="g-dialog__text">{{ activeProgramme.description }}</p>
           <h3 class="g-programme-title">{{ t('Условия поступления') }}</h3>
+          <GenesisStudyOptions :degree="activeDegree" :language="language" />
           <dl class="g-admission-facts">
             <div>
               <dt>{{ t('Программы') }}</dt>
               <dd>
                 <button
-                  v-if="activeDegree"
                   ref="programmesButton"
                   type="button"
                   class="g-programmes-link"
@@ -1034,6 +1028,7 @@ onBeforeUnmount(() => {
                   <span v-if="programme.field" class="g-catalogue__field">{{
                     programme.field[language]
                   }}</span>
+                  <p class="g-catalogue__overview">{{ programme.overview[language] }}</p>
                 </div>
                 <span class="g-catalogue__arrow" aria-hidden="true">↗</span>
               </RouterLink>
