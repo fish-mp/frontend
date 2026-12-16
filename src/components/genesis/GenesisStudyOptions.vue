@@ -1,47 +1,130 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
-import type { DegreeId } from '../../data/academicProgrammes';
-import { studyOptions } from '../../data/programmeAdmissions';
+import {
+  academicProgrammes,
+  type DegreeId,
+  type ProgrammeSubject,
+} from '../../data/academicProgrammes';
+import {
+  degreeAdmission,
+  programmeAdmission,
+  studyFormLabels,
+  studyForms,
+} from '../../data/genesisAdmissions';
 
 const props = defineProps<{
   degree: DegreeId;
   language: 'ru' | 'en';
-  semesterTuition?: number;
+  subject?: ProgrammeSubject;
 }>();
 
 const t = inject<(text: string) => string>('genesis-translate', (text) => text);
-const options = computed(() => studyOptions[props.degree]);
-const money = computed(() => new Intl.NumberFormat(props.language === 'ru' ? 'ru-RU' : 'en-GB'));
+const options = computed(() => degreeAdmission(props.degree));
+const locale = computed(() => (props.language === 'ru' ? 'ru-RU' : 'en-GB'));
+const money = computed(() => new Intl.NumberFormat(locale.value));
+const plural = computed(() => new Intl.PluralRules(locale.value));
+const programmes = computed(() => {
+  const subjects = props.subject
+    ? [props.subject]
+    : academicProgrammes[props.degree].map(({ slug }) => slug);
+  return subjects.map((subject) => programmeAdmission(props.degree, subject));
+});
+const forms = computed(() =>
+  studyForms.flatMap((key) => {
+    const values = programmes.value.flatMap(({ forms }) => (forms[key] ? [forms[key]] : []));
+    if (!values.length) return [];
+    const fees = values.flatMap(({ semesterTuition }) =>
+      semesterTuition === null ? [] : [semesterTuition]
+    );
+    return [
+      {
+        key,
+        label: studyFormLabels[key],
+        fees: fees.length === values.length ? range(fees, money.value.format) : '',
+        duration: range(
+          values.map(({ months }) => months),
+          formatMonths
+        ),
+      },
+    ];
+  })
+);
+const rows = computed(() => {
+  const [fullTime, partTime] = forms.value;
+  const canGroup = programmes.value.every(
+    ({ forms: { full_time, part_time } }) =>
+      full_time?.months === part_time?.months &&
+      full_time?.semesterTuition === part_time?.semesterTuition
+  );
+  if (fullTime?.key === 'full_time' && partTime?.key === 'part_time' && canGroup) {
+    return [{ ...fullTime, label: 'Очная и очно-заочная' }, ...forms.value.slice(2)];
+  }
+  return forms.value;
+});
+const eligible = computed(() =>
+  forms.value.filter(({ key }) => options.value.discountForms.includes(key))
+);
+const deadline = computed(() => {
+  if (!options.value.deadline) return options.value.deadlineLabel[props.language];
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(`${options.value.deadline}T00:00:00Z`)
+  );
+});
+
+function range(values: number[], format: (value: number) => string) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  return min === max ? format(min) : `${format(min)}–${format(max)}`;
+}
+
+function formatMonths(total: number) {
+  const years = Math.floor(total / 12);
+  const months = total % 12;
+  const unit = (value: number, names: [string, string, string]) => {
+    const category = plural.value.select(value);
+    return `${value} ${names[category === 'one' ? 0 : category === 'few' ? 1 : 2]}`;
+  };
+  return [
+    years &&
+      unit(years, props.language === 'ru' ? ['год', 'года', 'лет'] : ['year', 'years', 'years']),
+    months &&
+      unit(
+        months,
+        props.language === 'ru' ? ['месяц', 'месяца', 'месяцев'] : ['month', 'months', 'months']
+      ),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
 </script>
 
 <template>
   <div class="g-study-options">
     <h3>{{ t('Формы и сроки обучения') }}</h3>
-    <dl class="g-study-options__formats">
-      <div>
-        <dt>{{ t('Очная и очно-заочная') }}</dt>
+    <dl
+      class="g-study-options__formats"
+      :class="{ 'g-study-options__formats--single': rows.length === 1 }"
+    >
+      <div v-for="row in rows" :key="row.key">
+        <dt>{{ t(row.label) }}</dt>
         <dd>
-          <strong>{{ options.inPersonDuration[language] }}</strong>
+          <strong>{{ row.duration }}</strong>
         </dd>
-        <dd v-if="semesterTuition !== undefined">
-          {{ money.format(semesterTuition) }} ₽ {{ t('за семестр') }}
-        </dd>
-        <dd v-else>{{ t('Стоимость зависит от программы') }}</dd>
-      </div>
-      <div>
-        <dt>{{ t('Заочная') }}</dt>
-        <dd>
-          <strong>{{ options.correspondenceDuration[language] }}</strong>
-        </dd>
-        <dd>{{ t('Стоимость уточняйте в приёмной комиссии') }}</dd>
+        <dd v-if="row.fees">{{ row.fees }} ₽ {{ t('за семестр') }}</dd>
+        <dd v-else>{{ t('Стоимость уточняется') }}</dd>
       </div>
     </dl>
-    <div class="g-study-options__offer">
+    <div v-if="options.discount && eligible.length" class="g-study-options__offer">
       <div>
-        <p>{{ t('Скидка при оплате до 13 августа') }}</p>
-        <p>{{ t('Для всех форм обучения') }}</p>
+        <p>{{ deadline ? `${t('Скидка при оплате до')} ${deadline}` : t('Скидка на обучение') }}</p>
+        <p v-if="eligible.length === forms.length && forms.length > 1">
+          {{ t('Для всех форм обучения') }}
+        </p>
+        <p v-else-if="eligible.length < forms.length">
+          {{ eligible.map(({ label }) => t(label)).join(', ') }}
+        </p>
       </div>
-      <strong>{{ money.format(options.earlyPaymentDiscount) }} ₽</strong>
+      <strong>{{ money.format(options.discount) }} ₽</strong>
     </div>
   </div>
 </template>

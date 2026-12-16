@@ -2,11 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, provide } from 'vue';
 import { useRoute } from 'vue-router';
 import { academicProgrammes, isDegreeId, type DegreeId } from '../data/academicProgrammes';
-import {
-  admissionExamples,
-  bachelorMinimum,
-  graduateExams,
-} from '../data/programmeAdmissions';
+import { programmeAdmission, studyFormLabels, studyForms, useGenesisAdmissions } from '../data/genesisAdmissions';
 import GenesisAction from '../components/genesis/GenesisAction.vue';
 import GenesisGalaxy from '../components/genesis/GenesisGalaxy.vue';
 import GenesisGrantNotice from '../components/genesis/GenesisGrantNotice.vue';
@@ -32,6 +28,7 @@ import '../assets/css/genesis.css';
 import { english } from '../data/genesis.en';
 
 const route = useRoute();
+useGenesisAdmissions();
 const page = ref<HTMLElement>();
 const dialog = ref<HTMLDialogElement>();
 type DialogKind =
@@ -70,14 +67,26 @@ const programCards = computed(() => programs.value.filter(({ id }) => !dpoSchool
 const faculties = computed(() => localize(sourceFaculties));
 const activeDegree = ref<DegreeId>();
 const activeProgramme = computed(() => programs.value.find(({ id }) => id === activeDegree.value));
+function degreeForms(level: DegreeId) {
+  const data = academicProgrammes[level].map(({ slug }) => programmeAdmission(level, slug));
+  const available = studyForms.filter((form) => data.some(({ forms }) => forms[form]));
+  if (available.length === 3) return t('Очная, очно-заочная, заочная');
+  return available.map((form) => t(studyFormLabels[form])).join(', ');
+}
 const levelAdmission = computed<Record<string, string | undefined>>(() => {
   if (!activeDegree.value) return {};
   const level = activeDegree.value;
-  const budgetPlaces = new Set(Object.values(admissionExamples[level]).map(({ budget }) => budget));
+  const data = academicProgrammes[level].map(({ slug }) => programmeAdmission(level, slug));
+  function common(values: (number | string)[]) {
+    return new Set(values).size === 1 ? String(values[0]) : undefined;
+  }
   return {
-    'Бюджетные места': budgetPlaces.size === 1 ? [...budgetPlaces].join() : undefined,
+    'Бюджетные места': common(data.map(({ budget }) => budget)),
+    'Платные места': common(data.map(({ paid }) => paid)),
     'Вступительные испытания':
-      level === 'bachelor' ? bachelorMinimum[language.value] : graduateExams[level][language.value],
+      level === 'bachelor'
+        ? common(data.map(({ minimum }) => minimum[language.value]))
+        : common(data.map(({ exams }) => exams[language.value])),
   };
 });
 const snoTitle = 'Студенческое научное общество (СНО)';
@@ -480,7 +489,7 @@ onBeforeUnmount(() => {
                 </div>
                 <div>
                   <dt>{{ t('Форма обучения') }}</dt>
-                  <dd>{{ t('Очная, очно-заочная, заочная') }}</dd>
+                  <dd>{{ degreeForms(program.id) }}</dd>
                 </div>
                 <div>
                   <dt>{{ t('Ближайший набор') }}</dt>
@@ -893,6 +902,7 @@ onBeforeUnmount(() => {
       class="g-dialog"
       :class="{
         'g-dialog--menu': dialogKind === 'menu',
+        'g-dialog--programme': dialogKind === 'programme',
         'g-dialog--catalogue': dialogKind === 'programme-list',
         'g-dialog--details': dialogKind === 'coming-soon' || dialogKind === 'aquarium',
       }"
@@ -967,39 +977,33 @@ onBeforeUnmount(() => {
         <template v-else-if="dialogKind === 'programme' && activeDegree && activeProgramme">
           <h2 id="genesis-dialog-title">{{ activeProgramme.title }}</h2>
           <p class="g-dialog__text">{{ activeProgramme.description }}</p>
-          <h3 class="g-programme-title">{{ t('Условия поступления') }}</h3>
           <GenesisStudyOptions :degree="activeDegree" :language="language" />
-          <dl class="g-admission-facts">
-            <div>
-              <dt>{{ t('Программы') }}</dt>
-              <dd>
-                <button
-                  ref="programmesButton"
-                  type="button"
-                  class="g-programmes-link"
-                  @click="openProgrammeList(activeDegree)"
-                >
-                  {{ t('Смотреть программы') }} <span aria-hidden="true">↗</span>
-                </button>
-              </dd>
+          <section class="g-programme-requirements" aria-labelledby="genesis-requirements-title">
+            <h3 id="genesis-requirements-title">{{ t('Места и требования') }}</h3>
+            <dl class="g-admission-facts">
+              <div v-for="field in admissionFields" :key="field">
+                <dt>{{ t(field) }}</dt>
+                <dd>{{ levelAdmission[field] || t('См. страницу программы') }}</dd>
+              </div>
+            </dl>
+          </section>
+          <div class="g-programme-footer">
+            <GenesisGrantNotice :degree="activeDegree" :language="language" />
+            <div class="g-programme-actions">
+              <button
+                ref="programmesButton"
+                type="button"
+                class="g-action g-action--pink"
+                @click="openProgrammeList(activeDegree)"
+              >
+                <span>{{ t('Смотреть программы') }}</span>
+                <img src="/genesis/s1-imgArrow.svg" width="22" height="22" alt="" />
+              </button>
+              <GenesisAction tone="outline" @click="showAdmissions">
+                {{ t('Приёмная комиссия') }}
+              </GenesisAction>
             </div>
-            <div v-for="field in admissionFields" :key="field">
-              <dt>
-                {{
-                  t(
-                    field === 'Вступительные испытания' && activeDegree === 'bachelor'
-                      ? 'Вступительные испытания и минимальные баллы'
-                      : field
-                  )
-                }}
-              </dt>
-              <dd>{{ levelAdmission[field] || t('См. страницу программы') }}</dd>
-            </div>
-          </dl>
-          <GenesisGrantNotice />
-          <GenesisAction tone="pink" @click="showAdmissions">
-            {{ t('Приёмная комиссия') }}
-          </GenesisAction>
+          </div>
         </template>
         <template v-else-if="dialogKind === 'programme-list' && activeDegree && activeProgramme">
           <div class="g-catalogue-header">

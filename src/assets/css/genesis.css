@@ -2348,10 +2348,6 @@ body:has(.g-dialog[open]) {
   gap: 12px;
   margin-top: 20px;
 }
-.g-programme-title {
-  margin-top: 24px;
-  font-size: 1.15rem;
-}
 .g-admission-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2389,6 +2385,73 @@ body:has(.g-dialog[open]) {
 }
 .g-grant-notice + .g-action {
   margin-block-start: 20px;
+}
+.genesis .g-dialog--programme {
+  --g-programme-column-gap: 12px;
+  width: min(880px, calc(100vw - 32px));
+}
+.g-dialog--programme .g-admission-facts,
+.g-dialog--programme .g-study-options__formats {
+  column-gap: var(--g-programme-column-gap);
+}
+.g-programme-requirements {
+  margin-top: 20px;
+}
+.g-programme-requirements h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.g-programme-requirements .g-admission-facts {
+  margin-block: 8px 0;
+}
+.g-programme-footer {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.g-programme-footer .g-grant-notice {
+  margin: 0;
+}
+.g-programme-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--g-programme-column-gap);
+}
+.genesis .g-programme-actions .g-action {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 1rem;
+  line-height: 1.4;
+  white-space: normal;
+}
+@media (max-width: 520px) {
+  .g-programme-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 800px) {
+  .g-dialog--programme .g-dialog__inner {
+    padding-block: 26px;
+  }
+  .g-dialog--programme .g-dialog__text {
+    margin-block: 12px !important;
+  }
+  .g-dialog--programme .g-admission-facts {
+    row-gap: 4px;
+  }
+  .g-dialog--programme .g-admission-facts > div {
+    padding-block: 8px;
+  }
+  .g-dialog--programme .g-study-options {
+    margin-block: 12px;
+  }
+  .g-dialog--programme .g-study-options__formats > div,
+  .g-dialog--programme .g-study-options__offer {
+    padding: 12px 16px;
+  }
 }
 @media (min-width: 601px) and (max-width: 760px) {
   .g-header .g-brand span {
@@ -2795,8 +2858,13 @@ body:has(.g-dialog[open]) {
 .g-study-topics li span {
   color: var(--g-pink);
 }
-.g-study-topics__document {
+.g-study-topics__documents {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
   margin-top: 20px;
+}
+.g-study-topics__document {
   font-size: 0.875rem;
 }
 
@@ -2856,6 +2924,9 @@ body:has(.g-dialog[open]) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin: 0;
+}
+.g-study-options__formats--single {
+  grid-template-columns: minmax(0, 1fr);
 }
 .g-study-options__formats > div,
 .g-study-options__offer {
@@ -2989,7 +3060,7 @@ body:has(.g-dialog[open]) {
 }
 .g-career-card__pay strong {
   color: var(--g-study-accent);
-  font-size: clamp(1.3rem, 2.8vw, 2.1rem);
+  font-size: clamp(1.2rem, 2vw, 1.75rem);
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
@@ -2997,12 +3068,6 @@ body:has(.g-dialog[open]) {
   font-size: 0.53em;
   font-weight: 500;
   white-space: nowrap;
-}
-.genesis .g-career-card__pay .g-programmes-link {
-  display: table;
-  margin-top: 6px;
-  color: var(--g-muted);
-  font-size: 0.8125rem;
 }
 @media (max-width: 640px) {
   .g-study-career__jobs {

@@ -5,19 +5,19 @@ import GenesisAction from '../components/genesis/GenesisAction.vue';
 import GenesisGrantNotice from '../components/genesis/GenesisGrantNotice.vue';
 import GenesisStudyOptions from '../components/genesis/GenesisStudyOptions.vue';
 import { academicProgrammes, isDegreeId } from '../data/academicProgrammes';
+import { careerPaths } from '../data/programmeAdmissions';
 import {
-  admissionExamples,
-  bachelorExams,
-  bachelorMinimum,
-  careerPaths,
-  graduateExams,
-} from '../data/programmeAdmissions';
+  programmeAdmission,
+  programmeDocuments,
+  useGenesisAdmissions,
+} from '../data/genesisAdmissions';
 import { programs, schoolShortName } from '../data/genesis';
 import { english } from '../data/genesis.en';
 import { applySiteMetadata } from '../utils/siteMetadata';
 import '../assets/css/genesis.css';
 
 const route = useRoute();
+useGenesisAdmissions();
 const level = computed(() => (isDegreeId(route.params.level) ? route.params.level : undefined));
 const catalogue = computed(() => (level.value ? academicProgrammes[level.value] : []));
 const programme = computed(() => catalogue.value.find(({ slug }) => slug === route.params.slug));
@@ -40,7 +40,10 @@ function getLanguage() {
 const language = getLanguage();
 const t = (value: string) => (language === 'en' ? english[value] || value : value);
 const admission = computed(() =>
-  level.value && programme.value ? admissionExamples[level.value][programme.value.slug] : undefined
+  level.value && programme.value ? programmeAdmission(level.value, programme.value.slug) : undefined
+);
+const documents = computed(() =>
+  programme.value ? programmeDocuments(programme.value.code) : []
 );
 const roles = computed(() =>
   level.value && programme.value ? careerPaths[level.value][programme.value.slug] : []
@@ -48,23 +51,16 @@ const roles = computed(() =>
 const money = new Intl.NumberFormat(language === 'ru' ? 'ru-RU' : 'en-GB');
 const facts = computed(() => {
   const example = admission.value;
-  const degree = level.value;
-  const subject = programme.value?.slug;
-  if (!example || !degree || !subject) return [];
-  const exam =
-    degree === 'bachelor'
-      ? `${bachelorExams[subject][language]} ${bachelorMinimum[language]}`
-      : graduateExams[degree][language];
+  if (!example) return [];
+  const minimum = example.minimum[language];
   return [
     { label: 'Бюджетные места', value: String(example.budget) },
     { label: 'Платные места', value: String(example.paid) },
     {
-      label:
-        degree === 'bachelor'
-          ? 'Вступительные испытания и минимальные баллы'
-          : 'Вступительные испытания',
-      value: exam,
+      label: minimum ? 'Вступительные испытания и минимальные баллы' : 'Вступительные испытания',
+      value: [example.exams[language], minimum].filter(Boolean).join(' '),
     },
+    { label: 'Приём иностранных граждан', value: example.international[language] },
   ];
 });
 provide('genesis-translate', t);
@@ -126,16 +122,16 @@ onBeforeUnmount(() => {
                 <span aria-hidden="true">✦</span>{{ topic[language] }}
               </li>
             </ul>
-            <a class="g-programmes-link g-study-topics__document" :href="programme.documentUrl">
-              {{
-                t(
-                  level === 'postgraduate'
-                    ? 'Паспорт научной специальности (PDF)'
-                    : 'Образовательный стандарт (ФГОС)'
-                )
-              }}
-              <span aria-hidden="true">↗</span>
-            </a>
+            <div v-if="documents.length" class="g-study-topics__documents">
+              <a
+                v-for="document in documents"
+                :key="document.kind"
+                class="g-programmes-link g-study-topics__document"
+                :href="document.href"
+              >
+                {{ t(document.label) }} <span aria-hidden="true">↗</span>
+              </a>
+            </div>
           </section>
 
           <section
@@ -146,31 +142,19 @@ onBeforeUnmount(() => {
           >
             <h2 id="study-admission-title">{{ t('Приём на программу') }}</h2>
             <p class="g-study-admission__note">
-              {{
-                t('Количество мест и стоимость за семестр для очной формы приведены для ориентира.')
-              }}
+              {{ t('Количество мест и стоимость за семестр приведены для ориентира.') }}
             </p>
-            <GenesisStudyOptions
-              :degree="level"
-              :language="language"
-              :semester-tuition="admission.semesterTuition"
-            />
+            <GenesisStudyOptions :degree="level" :language="language" :subject="programme.slug" />
             <dl class="g-admission-facts">
               <div v-for="fact in facts" :key="fact.label">
                 <dt>{{ t(fact.label) }}</dt>
                 <dd>{{ fact.value }}</dd>
               </div>
-              <div>
-                <dt>{{ t('Приём иностранных граждан') }}</dt>
-                <dd>
-                  {{ t('Паспорт, документ об образовании и заверенные переводы.') }}
-                </dd>
-              </div>
             </dl>
-            <p v-if="admission.formatNote" class="g-study-admission__format-note">
+            <p v-if="admission.formatNote[language]" class="g-study-admission__format-note">
               {{ admission.formatNote[language] }}
             </p>
-            <GenesisGrantNotice />
+            <GenesisGrantNotice :degree="level" :language="language" />
             <RouterLink class="g-action g-action--pink" :to="{ name: 'Home', hash: '#admissions' }">
               <span>{{ t('Приёмная комиссия') }}</span>
               <img src="/genesis/s1-imgArrow.svg" width="22" height="22" alt="" />
@@ -206,7 +190,7 @@ onBeforeUnmount(() => {
           aria-labelledby="study-career-title"
         >
           <h2 id="study-career-title">{{ t('Карьера после обучения') }}</h2>
-          <p>{{ t('Ориентиры по зарплатам в России') }}</p>
+          <p>{{ t('Ориентиры по зарплатам в России · 2026') }}</p>
           <ul class="g-study-career__jobs">
             <li v-for="role in roles" :key="role.title.ru" class="g-career-card">
               <div class="g-career-card__photo" :data-photo="role.photo" aria-hidden="true"></div>
@@ -215,13 +199,10 @@ onBeforeUnmount(() => {
                 <p v-if="role.description" class="g-career-card__description">
                   {{ role.description[language] }}
                 </p>
-                <div v-if="role.salary" class="g-career-card__pay">
+                <div class="g-career-card__pay">
                   <strong>
-                    {{ money.format(role.salary.amount) }} ₽<span> / {{ t('мес.') }}</span>
+                    {{ t('От') }} {{ money.format(role.salary) }} ₽<span> / {{ t('мес.') }}</span>
                   </strong>
-                  <a class="g-programmes-link" :href="role.salary.url">{{
-                    t(role.salary.source)
-                  }}</a>
                 </div>
               </div>
             </li>

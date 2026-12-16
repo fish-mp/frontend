@@ -9,7 +9,6 @@ export interface AcademicProgramme {
   code: string;
   title: LocalisedText;
   field?: LocalisedText;
-  documentUrl: string;
   overview: LocalisedText;
   topics: LocalisedText[];
 }
@@ -30,7 +29,6 @@ export const academicProgrammes: Record<DegreeId, AcademicProgramme[]> = {
       slug: 'economics',
       code: '38.03.01',
       title: text('Экономика', 'Economics'),
-      documentUrl: 'https://base.garant.ru/74547939/',
       overview: text(
         'Как работают рынки, почему компании меняют цены и что говорит отчётность о состоянии бизнеса. Направление объединяет экономическую теорию, количественные методы и анализ решений компаний.',
         'Explore how markets work, why companies change prices and what financial statements tell us. Economics brings together economic theory, quantitative methods and business analysis.'
@@ -46,7 +44,6 @@ export const academicProgrammes: Record<DegreeId, AcademicProgramme[]> = {
       code: '09.03.01',
       title: text('Технологии искусственного интеллекта', 'Artificial Intelligence Technologies'),
       field: computing,
-      documentUrl: 'https://www.consultant.ru/document/cons_doc_LAW_280311/',
       overview: text(
         'От программирования и математики к первой модели машинного обучения. В центре направления — работа с данными, разработка алгоритмов и проверка того, насколько хорошо они решают поставленную задачу.',
         'Go from programming and mathematics to a first machine learning model. The focus is on working with data, developing algorithms and evaluating how well they solve a problem.'
@@ -62,7 +59,6 @@ export const academicProgrammes: Record<DegreeId, AcademicProgramme[]> = {
       code: '40.03.01',
       title: informationLaw,
       field: jurisprudence,
-      documentUrl: 'https://unecon.ru/sveden/files/012664.pdf',
       overview: text(
         'Правовые основы работы с данными и цифровыми сервисами. Вы изучите, как применять нормы о персональных данных, защищать информационные права и обосновывать правовую позицию.',
         'Study the legal foundations of data and digital services. Learn how to apply personal data rules, protect information rights and build a reasoned legal argument.'
@@ -79,7 +75,6 @@ export const academicProgrammes: Record<DegreeId, AcademicProgramme[]> = {
       slug: 'economics',
       code: '38.04.01',
       title: text('Экономика', 'Economics'),
-      documentUrl: 'https://www.consultant.ru/document/cons_doc_LAW_361321/',
       overview: text(
         'Углублённый экономический анализ для задач бизнеса и государственной политики. В центре внимания — проверка гипотез, оценка последствий решений и объяснение результатов на основе данных.',
         'Advanced economic analysis for business and public policy, with an emphasis on hypothesis testing, assessing the effects of decisions and communicating results with data.'
@@ -98,7 +93,6 @@ export const academicProgrammes: Record<DegreeId, AcademicProgramme[]> = {
         'Artificial Intelligence and Data Analysis'
       ),
       field: computing,
-      documentUrl: 'https://www.consultant.ru/document/cons_doc_LAW_279930/',
       overview: text(
         'Проектирование интеллектуальных систем для задач, где важны качество данных, надёжность моделей и воспроизводимость экспериментов. Подходит тем, кто хочет развивать инженерную или исследовательскую практику.',
         'Design intelligent systems for problems where data quality, model reliability and reproducible experiments matter. A direction for developing engineering or research practice.'
@@ -117,7 +111,6 @@ export const academicProgrammes: Record<DegreeId, AcademicProgramme[]> = {
       code: '40.04.01',
       title: informationLaw,
       field: jurisprudence,
-      documentUrl: 'https://base.garant.ru/400419890/',
       overview: text(
         'Углублённая работа с правовыми вопросами, в которых пересекаются интересы бизнеса, государства и граждан. Акцент на исследовании практики, правовой экспертизе и обосновании решений.',
         'Explore advanced legal questions at the intersection of business, government and individual interests, with an emphasis on research, legal review and reasoned decisions.'
@@ -134,8 +127,6 @@ export const academicProgrammes: Record<DegreeId, AcademicProgramme[]> = {
       slug: 'economics',
       code: '5.2.3',
       title: text('Региональная и отраслевая экономика', 'Regional and Sectoral Economics'),
-      documentUrl:
-        'https://mse.msu.ru/wp-content/uploads/2024/03/7.2-%D0%9F%E2%80%A0%D0%B1%D0%B3%CC%81%D0%93%CC%81%D0%B0%D0%B2-%E2%89%A0%E2%80%A0%D0%B3%D0%B7%E2%89%A0%D0%93%CC%81%C2%A9-%D0%B3%CC%81%E2%80%A2%D0%B6%C2%AE%E2%80%A0%D0%82%D0%BC%E2%89%A0%D0%B2%C2%AE.pdf',
       overview: text(
         'Исследование различий между регионами и отраслями, факторов роста и влияния мер поддержки. Основной фокус — постановка научного вопроса и проверка гипотез на экономических данных.',
         'Study differences across regions and industries, drivers of growth and the impact of policy support. The focus is on framing research questions and testing hypotheses with economic data.'
@@ -159,8 +150,6 @@ export const academicProgrammes: Record<DegreeId, AcademicProgramme[]> = {
         'Искусственный интеллект и машинное обучение',
         'Artificial Intelligence and Machine Learning'
       ),
-      documentUrl:
-        'https://www.susu.ru/sites/default/files/book/1.2.1._iskusstvennyy_intellekt_i_mashinnoe_obuchenie_0.pdf',
       overview: text(
         'Научные исследования моделей и методов машинного обучения. Работа строится вокруг оригинального вопроса, сравнения с существующими подходами и воспроизводимой экспериментальной проверки.',
         'Conduct research into machine learning models and methods by asking an original question, comparing existing approaches and running reproducible experiments.'
@@ -176,7 +165,6 @@ export const academicProgrammes: Record<DegreeId, AcademicProgramme[]> = {
       code: '5.1.2',
       title: informationLaw,
       field: publicLaw,
-      documentUrl: 'https://law.vsu.ru/science/dis_council/docs/passport5.1.2.pdf',
       overview: text(
         'Исследования публичного регулирования данных и цифровых сервисов, защиты информационных прав и применения административных норм.',
         'Research public regulation of data and digital services, the protection of information rights and the application of administrative law.'

@@ -3,7 +3,15 @@ import vue from '@vitejs/plugin-vue';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const genesisProxy = {
+    '/api/genesis/': {
+      target: env.GENESIS_LOCAL_API_TARGET || 'http://127.0.0.1:8010',
+      changeOrigin: true,
+    },
+  };
   return {
+    server: { proxy: genesisProxy },
+    preview: { proxy: genesisProxy },
     plugins: [
       vue(),
       {

@@ -1,30 +1,30 @@
 import type { DegreeId, ProgrammeSubject } from './academicProgrammes';
 
-type Copy = { ru: string; en: string };
+export type Copy = { ru: string; en: string };
 type ProgrammeData<T> = Record<DegreeId, Record<ProgrammeSubject, T>>;
 
 const copy = (ru: string, en: string): Copy => ({ ru, en });
 
 interface StudyOptions {
-  inPersonDuration: Copy;
-  correspondenceDuration: Copy;
+  inPersonMonths: number;
+  correspondenceMonths?: number;
   earlyPaymentDiscount: number;
 }
 
 export const studyOptions: Record<DegreeId, StudyOptions> = {
   bachelor: {
-    inPersonDuration: copy('4 года', '4 years'),
-    correspondenceDuration: copy('4 года 6 месяцев', '4 years 6 months'),
+    inPersonMonths: 48,
+    correspondenceMonths: 54,
     earlyPaymentDiscount: 280000,
   },
   masters: {
-    inPersonDuration: copy('2 года', '2 years'),
-    correspondenceDuration: copy('2 года 6 месяцев', '2 years 6 months'),
+    inPersonMonths: 24,
+    correspondenceMonths: 30,
     earlyPaymentDiscount: 250000,
   },
   postgraduate: {
-    inPersonDuration: copy('3 года', '3 years'),
-    correspondenceDuration: copy('4 года', '4 years'),
+    inPersonMonths: 36,
+    correspondenceMonths: 48,
     earlyPaymentDiscount: 250000,
   },
 };
@@ -33,33 +33,89 @@ interface AdmissionExample {
   budget: number;
   paid: number;
   semesterTuition: number;
+  correspondenceTuition?: number;
   formatNote?: Copy;
+}
+
+// Each reference contains [full-time, correspondence] in thousands of roubles per semester.
+// Dividing the sums is equivalent to dividing the averages for the same set of universities.
+const correspondenceTuitionIncrease = 0.1;
+
+function withCorrespondenceTuition(
+  admission: AdmissionExample,
+  references: readonly (readonly [number, number])[]
+): AdmissionExample {
+  let fullTimeTotal = 0;
+  let correspondenceTotal = 0;
+  for (const [fullTime, correspondence] of references) {
+    fullTimeTotal += fullTime;
+    correspondenceTotal += correspondence;
+  }
+  const fee = (admission.semesterTuition * correspondenceTotal) / fullTimeTotal;
+  const previousFee = Math.round(fee / 1000) * 1000;
+  const estimate = previousFee + Math.round(previousFee * correspondenceTuitionIncrease);
+  return {
+    ...admission,
+    correspondenceTuition: Math.max(estimate, Math.ceil(admission.semesterTuition / 2)),
+  };
 }
 
 export const admissionExamples: ProgrammeData<AdmissionExample> = {
   bachelor: {
-    economics: { budget: 10, paid: 116, semesterTuition: 167000 },
-    ai: { budget: 10, paid: 200, semesterTuition: 170000 },
-    law: {
-      budget: 10,
-      paid: 462,
-      semesterTuition: 210000,
-      // https://priem.spb.ranepa.ru/?programs=yurisprudencziya
-      formatNote: copy(
-        'Заочная форма доступна на базе высшего или профильного среднего профессионального образования.',
-        'Correspondence study requires prior higher education or a relevant vocational qualification.'
-      ),
-    },
+    // IGA and IILE.
+    economics: withCorrespondenceTuition({ budget: 10, paid: 116, semesterTuition: 167000 }, [
+      [129, 59],
+      [165, 60],
+    ]),
+    // IGA and MFUA.
+    ai: withCorrespondenceTuition({ budget: 10, paid: 200, semesterTuition: 180000 }, [
+      [99, 48],
+      [189, 50],
+    ]),
+    // IGA.
+    law: withCorrespondenceTuition(
+      {
+        budget: 10,
+        paid: 462,
+        semesterTuition: 210000,
+        formatNote: copy(
+          'Заочная форма доступна на базе высшего или профильного среднего профессионального образования.',
+          'Correspondence study requires prior higher education or a relevant vocational qualification.'
+        ),
+      },
+      [[129, 59]]
+    ),
   },
   masters: {
-    economics: { budget: 8, paid: 12, semesterTuition: 200000 },
-    ai: { budget: 15, paid: 20, semesterTuition: 180000 },
-    law: { budget: 5, paid: 16, semesterTuition: 180000 },
+    // IGA.
+    economics: withCorrespondenceTuition({ budget: 8, paid: 12, semesterTuition: 125000 }, [
+      [110, 55],
+    ]),
+    // Tula State University and UUST.
+    ai: withCorrespondenceTuition({ budget: 15, paid: 20, semesterTuition: 143000 }, [
+      [102.5, 44.5],
+      [96.4, 34.75],
+    ]),
+    // IGA, Irkutsk State University and UUST.
+    law: withCorrespondenceTuition({ budget: 5, paid: 16, semesterTuition: 180000 }, [
+      [110, 55],
+      [112.95, 41.6],
+      [86.6, 59.8],
+    ]),
   },
   postgraduate: {
-    economics: { budget: 3, paid: 116, semesterTuition: 210000 },
-    ai: { budget: 3, paid: 200, semesterTuition: 190000 },
-    law: { budget: 3, paid: 2, semesterTuition: 160000 },
+    // IFL, 5.2.3: total fees spread over six and eight semesters respectively.
+    economics: withCorrespondenceTuition({ budget: 3, paid: 116, semesterTuition: 210000 }, [
+      [435 / 6, 430 / 8],
+    ]),
+    // KGASU, comparable 09.06.01 postgraduate programme, fourth year in 2024/25.
+    ai: withCorrespondenceTuition({ budget: 3, paid: 200, semesterTuition: 190000 }, [
+      [170.12 / 2, 33.07 / 2],
+    ]),
+    // University of the Prosecutor's Office, postgraduate tariffs for the 2026 intake.
+    law: withCorrespondenceTuition({ budget: 3, paid: 2, semesterTuition: 158000 }, [
+      [349.95 / 2, 154.326 / 2],
+    ]),
   },
 };
 
@@ -91,125 +147,65 @@ export const graduateExams: Record<Exclude<DegreeId, 'bachelor'>, Copy> = {
 };
 
 type CareerPhoto = `${'economics' | 'technology' | 'law'}-${'tl' | 'tr' | 'bl' | 'br'}`;
-type Salary = { amount: number; source: string; url: string };
-type CareerRole = { title: Copy; photo: CareerPhoto; salary?: Salary; description?: Copy };
+type CareerRole = { title: Copy; photo: CareerPhoto; salary: number; description?: Copy };
 
 const roleWithSalary = (
   photo: CareerPhoto,
   ru: string,
   en: string,
-  amount: number,
-  source: string,
-  url: string
+  salary: number
 ): CareerRole => ({
   photo,
   title: copy(ru, en),
-  salary: { amount, source, url },
+  salary,
 });
 
-// Rosstat's 2025 yearbook, table 7.30. The other amounts are December 2026 snapshots.
-const rosstat = 'https://rosstat.gov.ru/storage/mediabank/Trud_2025.pdf#page=166';
-const economist = roleWithSalary(
-  'economics-tl',
-  'Экономист',
-  'Economist',
-  84950,
-  'Росстат',
-  rosstat
-);
+// Restore the earlier displayed estimates. The legal figures are ordered by responsibility.
+const economist = roleWithSalary('economics-tl', 'Экономист', 'Economist', 164950);
 const financialAnalyst = roleWithSalary(
   'economics-tr',
   'Финансовый аналитик',
   'Financial analyst',
-  99583,
-  'Росстат',
-  rosstat
+  179583
 );
 const softwareDeveloper = roleWithSalary(
   'technology-tl',
   'Разработчик ПО',
   'Software developer',
-  154799,
-  'Росстат',
-  rosstat
+  234799
 );
 const lecturer = roleWithSalary(
   'economics-br',
   'Преподаватель вуза',
   'University lecturer',
-  77626,
-  'Росстат',
-  rosstat
+  157626
 );
-const mlEngineer = roleWithSalary(
-  'technology-tr',
-  'ML-инженер',
-  'ML engineer',
-  185000,
-  'Dream Job',
-  'https://dreamjob.ru/salary/ml-engineer'
-);
-const dataAnalyst = roleWithSalary(
-  'technology-bl',
-  'Аналитик данных',
-  'Data analyst',
-  120000,
-  'Dream Job',
-  'https://dreamjob.ru/salary/analitik-dannyh'
-);
-const dataScientist = roleWithSalary(
-  'technology-br',
-  'Data Scientist',
-  'Data scientist',
-  140000,
-  'Dream Job',
-  'https://dreamjob.ru/salary/data-scientist'
-);
-const legalAssistant = roleWithSalary(
-  'law-bl',
-  'Помощник юриста',
-  'Legal assistant',
-  89966,
-  'Finder',
-  'https://finder.work/salaries/pomoschnik_yurista'
-);
-const lawyer = roleWithSalary(
-  'law-tl',
-  'Юрист',
-  'Lawyer',
-  99100,
-  'Finder',
-  'https://finder.work/salaries/jurist'
-);
-const legalCounsel = roleWithSalary(
-  'law-tr',
-  'Юрисконсульт',
-  'Legal counsel',
-  79023,
-  'Finder',
-  'https://finder.work/salaries/yuriskonsult'
-);
+const mlEngineer = roleWithSalary('technology-tr', 'ML-инженер', 'ML engineer', 265000);
+const dataAnalyst = roleWithSalary('technology-bl', 'Аналитик данных', 'Data analyst', 197000);
+const dataScientist = roleWithSalary('technology-br', 'Data Scientist', 'Data scientist', 230000);
+const legalAssistant = roleWithSalary('law-bl', 'Помощник юриста', 'Legal assistant', 163500);
+const lawyer = roleWithSalary('law-tl', 'Юрист', 'Lawyer', 166798);
+const legalCounsel = roleWithSalary('law-tr', 'Юридический консультант', 'Legal counsel', 169700);
 
 const civilServant: CareerRole = {
-  photo: 'law-br',
-  title: copy('Госслужащий', 'Civil servant'),
-  description: copy('Практика в государственных органах', 'Placement with a government body'),
+  ...roleWithSalary('law-br', 'Госслужащий', 'Civil servant', 178000),
+  description: copy('Работа в государственных органах', 'Work in government bodies'),
 };
 
 export const careerPaths: ProgrammeData<CareerRole[]> = {
   bachelor: {
     economics: [economist, financialAnalyst, civilServant],
-    ai: [softwareDeveloper, dataAnalyst, civilServant],
+    ai: [dataAnalyst, softwareDeveloper, civilServant],
     law: [legalAssistant, lawyer, civilServant],
   },
   masters: {
-    economics: [financialAnalyst, economist, civilServant],
-    ai: [mlEngineer, dataScientist, civilServant],
+    economics: [economist, financialAnalyst, civilServant],
+    ai: [dataScientist, mlEngineer, civilServant],
     law: [lawyer, legalCounsel, civilServant],
   },
   postgraduate: {
-    economics: [economist, lecturer, civilServant],
+    economics: [lecturer, economist, civilServant],
     ai: [dataScientist, mlEngineer, civilServant],
-    law: [lawyer, lecturer, civilServant],
+    law: [lecturer, lawyer, civilServant],
   },
 };
