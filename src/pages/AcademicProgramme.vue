@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, provide, watch } from 'vue';
+import { computed, onBeforeUnmount, provide, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import GenesisAction from '../components/genesis/GenesisAction.vue';
 import GenesisGrantNotice from '../components/genesis/GenesisGrantNotice.vue';
@@ -21,6 +21,7 @@ useGenesisAdmissions();
 const level = computed(() => (isDegreeId(route.params.level) ? route.params.level : undefined));
 const catalogue = computed(() => (level.value ? academicProgrammes[level.value] : []));
 const programme = computed(() => catalogue.value.find(({ slug }) => slug === route.params.slug));
+const descriptionExpanded = ref(false);
 const otherProgrammes = computed(() => catalogue.value.filter((item) => item !== programme.value));
 const levelTitle = computed(() => programs.find(({ id }) => id === level.value)?.title || '');
 const allProgrammes = computed(() => ({
@@ -55,7 +56,7 @@ const facts = computed(() => {
   const minimum = example.minimum[language];
   return [
     { label: 'Бюджетные места', value: String(example.budget) },
-    { label: 'Платные места', value: String(example.paid) },
+    { label: 'Платные места', value: example.paid == null ? t('Уточняется') : String(example.paid) },
     {
       label: minimum ? 'Вступительные испытания и минимальные баллы' : 'Вступительные испытания',
       value: [example.exams[language], minimum].filter(Boolean).join(' '),
@@ -69,6 +70,7 @@ document.documentElement.lang = language;
 watch(
   programme,
   (item) => {
+    descriptionExpanded.value = false;
     applySiteMetadata('university', {
       title: `${item?.title[language] || t('Программа не найдена')} — ${t(schoolShortName)}`,
       description: item?.overview[language],
@@ -115,8 +117,29 @@ onBeforeUnmount(() => {
         </section>
 
         <div class="g-study-layout">
-          <section class="g-study-topics" aria-labelledby="study-topics-title">
-            <h2 id="study-topics-title">{{ t('Ключевые темы') }}</h2>
+          <section class="g-study-topics" aria-labelledby="study-about-title">
+            <h2 id="study-about-title">{{ t('О программе') }}</h2>
+            <p class="g-study-topics__description">{{ programme.description[language] }}</p>
+            <div v-show="descriptionExpanded" id="study-description-extra">
+              <p
+                v-for="(paragraph, index) in programme.details"
+                :key="index"
+                class="g-study-topics__description"
+              >
+                {{ paragraph[language] }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="g-study-description__toggle"
+              :aria-expanded="descriptionExpanded"
+              aria-controls="study-description-extra"
+              @click="descriptionExpanded = !descriptionExpanded"
+            >
+              {{ t(descriptionExpanded ? 'Свернуть описание' : 'Развернуть описание') }}
+              <span class="g-study-description__icon" aria-hidden="true"></span>
+            </button>
+            <h3>{{ t('Что изучают') }}</h3>
             <ul>
               <li v-for="topic in programme.topics" :key="topic.ru">
                 <span aria-hidden="true">✦</span>{{ topic[language] }}
@@ -142,7 +165,7 @@ onBeforeUnmount(() => {
           >
             <h2 id="study-admission-title">{{ t('Приём на программу') }}</h2>
             <p class="g-study-admission__note">
-              {{ t('Количество мест и стоимость за семестр приведены для ориентира.') }}
+              {{ t('Количество мест и стоимость обучения приведены для ориентира.') }}
             </p>
             <GenesisStudyOptions :degree="level" :language="language" :subject="programme.slug" />
             <dl class="g-admission-facts">

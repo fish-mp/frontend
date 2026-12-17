@@ -67,6 +67,26 @@ const programCards = computed(() => programs.value.filter(({ id }) => !dpoSchool
 const faculties = computed(() => localize(sourceFaculties));
 const activeDegree = ref<DegreeId>();
 const activeProgramme = computed(() => programs.value.find(({ id }) => id === activeDegree.value));
+const programmeCatalogue = computed(() => {
+  const degree = activeDegree.value;
+  if (!degree) return [];
+
+  const number = new Intl.NumberFormat(language.value === 'ru' ? 'ru-RU' : 'en-GB');
+  return academicProgrammes[degree].map((programme) => {
+    const { budget, paid, forms } = programmeAdmission(degree, programme.slug);
+    const combined = forms.full_time && forms.part_time &&
+      forms.full_time.semesterTuition === forms.part_time.semesterTuition;
+    const tuition = studyForms.flatMap((form) => {
+      const study = forms[form];
+      if (!study || (combined && form === 'part_time')) return [];
+      return [{
+        label: combined && form === 'full_time' ? 'Очная и очно-заочная' : studyFormLabels[form],
+        cost: study.semesterTuition === null ? t('Уточняется') : `${number.format(study.semesterTuition)} ₽`,
+      }];
+    });
+    return { ...programme, budget, paid, tuition };
+  });
+});
 function degreeForms(level: DegreeId) {
   const data = academicProgrammes[level].map(({ slug }) => programmeAdmission(level, slug));
   const available = studyForms.filter((form) => data.some(({ forms }) => forms[form]));
@@ -77,8 +97,10 @@ const levelAdmission = computed<Record<string, string | undefined>>(() => {
   if (!activeDegree.value) return {};
   const level = activeDegree.value;
   const data = academicProgrammes[level].map(({ slug }) => programmeAdmission(level, slug));
-  function common(values: (number | string)[]) {
-    return new Set(values).size === 1 ? String(values[0]) : undefined;
+  function common(values: (number | string | null)[]) {
+    const [first] = values;
+    if (first === null && values.every((value) => value === null)) return t('Уточняется');
+    return first != null && new Set(values).size === 1 ? String(first) : undefined;
   }
   return {
     'Бюджетные места': common(data.map(({ budget }) => budget)),
@@ -1017,7 +1039,7 @@ onBeforeUnmount(() => {
             <h2 id="genesis-dialog-title" tabindex="-1">{{ t('Программы обучения') }}</h2>
           </div>
           <ul class="g-catalogue">
-            <li v-for="programme in academicProgrammes[activeDegree]" :key="programme.slug">
+            <li v-for="programme in programmeCatalogue" :key="programme.slug">
               <RouterLink
                 :to="{
                   name: 'AcademicProgramme',
@@ -1032,9 +1054,26 @@ onBeforeUnmount(() => {
                   <span v-if="programme.field" class="g-catalogue__field">{{
                     programme.field[language]
                   }}</span>
-                  <p class="g-catalogue__overview">{{ programme.overview[language] }}</p>
                 </div>
                 <span class="g-catalogue__arrow" aria-hidden="true">↗</span>
+                <p class="g-catalogue__overview">{{ programme.overview[language] }}</p>
+                <dl class="g-catalogue__facts">
+                  <div>
+                    <dt>{{ t('Бюджетные места') }}</dt>
+                    <dd>{{ programme.budget }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('Платные места') }}</dt>
+                    <dd>{{ programme.paid ?? t('Уточняется') }}</dd>
+                  </div>
+                  <div class="g-catalogue__tuition">
+                    <dt>{{ t('Стоимость за семестр') }}</dt>
+                    <dd v-for="{ label, cost } in programme.tuition" :key="label">
+                      <span>{{ t(label) }}</span>
+                      <strong>{{ cost }}</strong>
+                    </dd>
+                  </div>
+                </dl>
               </RouterLink>
             </li>
           </ul>

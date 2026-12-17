@@ -25,7 +25,7 @@ interface StudyFee {
 interface ProgrammeAdmission {
   forms: Partial<Record<StudyForm, StudyFee>>;
   budget: number;
-  paid: number;
+  paid: number | null;
   exams: Copy;
   minimum: Copy;
   international: Copy;
@@ -33,12 +33,17 @@ interface ProgrammeAdmission {
 }
 
 interface DegreeAdmission {
-  discount: number;
+  earlyPaymentAnnualTuition: number;
   deadline: string | null;
   deadlineLabel: Copy;
-  discountForms: StudyForm[];
+  earlyPaymentForms: StudyForm[];
   grant: Copy;
 }
+
+type ManagedDegreeAdmission = Omit<DegreeAdmission, 'earlyPaymentAnnualTuition' | 'earlyPaymentForms'> & {
+  discount: number;
+  discountForms: StudyForm[];
+};
 
 const documentLabels = {
   standard: 'Образовательный стандарт (ФГОС, PDF)',
@@ -50,7 +55,7 @@ type DocumentKind = keyof typeof documentLabels;
 
 interface AdmissionsResponse {
   programmes: Record<string, ProgrammeAdmission | undefined>;
-  levels: Partial<Record<DegreeId, DegreeAdmission>>;
+  levels: Partial<Record<DegreeId, ManagedDegreeAdmission>>;
   documents: Record<string, { kind: DocumentKind; path: string }[] | undefined>;
 }
 
@@ -92,8 +97,7 @@ export function programmeAdmission(
   const managed = programme && admissions.value?.programmes[programme.code];
   if (managed) return managed;
 
-  const { budget, paid, semesterTuition, correspondenceTuition, formatNote } =
-    admissionExamples[degree][subject];
+  const { budget, paid, semesterTuition, formatNote } = admissionExamples[degree][subject];
   const durations = studyOptions[degree];
   const fullTime = { months: durations.inPersonMonths, semesterTuition };
   const forms: ProgrammeAdmission['forms'] = { full_time: fullTime };
@@ -101,7 +105,7 @@ export function programmeAdmission(
     forms.part_time = fullTime;
     forms.correspondence = {
       months: durations.correspondenceMonths,
-      semesterTuition: correspondenceTuition ?? null,
+      semesterTuition: Math.round(semesterTuition * 0.8),
     };
   }
   return {
@@ -119,18 +123,21 @@ export function programmeAdmission(
 }
 
 export function degreeAdmission(degree: DegreeId): DegreeAdmission {
-  return (
-    admissions.value?.levels[degree] ?? {
-      discount: studyOptions[degree].earlyPaymentDiscount,
-      deadline: null,
-      deadlineLabel: { ru: '13 августа', en: '13 August' },
-      discountForms: studyForms,
-      grant: {
-        ru: 'Возможно обучение за счет вуза',
-        en: 'University-funded study may be available',
-      },
-    }
-  );
+  const managed = admissions.value?.levels[degree];
+  if (managed) {
+    const { discount, discountForms, ...details } = managed;
+    return { ...details, earlyPaymentAnnualTuition: discount, earlyPaymentForms: discountForms };
+  }
+  return {
+    earlyPaymentAnnualTuition: studyOptions[degree].earlyPaymentAnnualTuition,
+    deadline: null,
+    deadlineLabel: { ru: '13 августа', en: '13 August' },
+    earlyPaymentForms: studyForms,
+    grant: {
+      ru: 'Возможно обучение за счет вуза',
+      en: 'University-funded study may be available',
+    },
+  };
 }
 
 export function programmeDocuments(code: string) {

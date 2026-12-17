@@ -62,7 +62,7 @@ const rows = computed(() => {
   return forms.value;
 });
 const eligible = computed(() =>
-  forms.value.filter(({ key }) => options.value.discountForms.includes(key))
+  forms.value.filter(({ key }) => options.value.earlyPaymentForms.includes(key))
 );
 const deadline = computed(() => {
   if (!options.value.deadline) return options.value.deadlineLabel[props.language];
@@ -114,9 +114,10 @@ function formatMonths(total: number) {
         <dd v-else>{{ t('Стоимость уточняется') }}</dd>
       </div>
     </dl>
-    <div v-if="options.discount && eligible.length" class="g-study-options__offer">
+    <div v-if="options.earlyPaymentAnnualTuition && eligible.length" class="g-study-options__offer">
       <div>
-        <p>{{ deadline ? `${t('Скидка при оплате до')} ${deadline}` : t('Скидка на обучение') }}</p>
+        <p>{{ t('Стоимость обучения') }}</p>
+        <p>{{ deadline ? `${t('При оплате до')} ${deadline}` : t('При ранней оплате') }}</p>
         <p v-if="eligible.length === forms.length && forms.length > 1">
           {{ t('Для всех форм обучения') }}
         </p>
@@ -124,7 +125,7 @@ function formatMonths(total: number) {
           {{ eligible.map(({ label }) => t(label)).join(', ') }}
         </p>
       </div>
-      <strong>{{ money.format(options.discount) }} ₽</strong>
+      <strong>{{ money.format(options.earlyPaymentAnnualTuition) }} ₽ {{ t('в год') }}</strong>
     </div>
   </div>
 </template>
